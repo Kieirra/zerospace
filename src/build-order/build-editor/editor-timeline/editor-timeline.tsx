@@ -1,35 +1,46 @@
 import { memo } from 'react';
 import { NoticeBanner } from '../../notice-banner/notice-banner.tsx';
+import { OptimizeButton } from '../../optimizer/optimize-button/optimize-button.tsx';
+import { OptimizingOverlay } from '../../optimizer/optimizing-overlay/optimizing-overlay.tsx';
 import { FullTimeline } from '../../timeline/full-timeline/full-timeline.tsx';
 import { TimelineEditingContext } from '../../timeline/timeline-editing.ts';
 import { toGlobalErrorTexts } from './editor-timeline.helpers.ts';
+import type { OptimizerControls } from '../../optimizer/hooks/use-optimizer.ts';
 import type { TimelineEditing } from '../../timeline/timeline-editing.ts';
 import type { TimelineViewProps } from '../../timeline/timeline.types.ts';
 
 interface EditorTimelineProps extends TimelineViewProps {
   editing: TimelineEditing;
+  optimizer: OptimizerControls;
 }
 
-// The editor's main area: the errors of no step, then the live timeline; a click on a mark
-// selects its step, dragging it changes its time. Memoized: the hover-free renders (title, author) skip the heaviest
+// The editor's main area: Optimize at the top right, the errors of no step, then the live timeline, blurred while Optimize
+// searches; a click on a mark selects its step, dragging it changes its time. Memoized: the hover-free renders (title, author) skip the heaviest
 // part of the page.
-export const EditorTimeline = memo(({ editing, ...props }: EditorTimelineProps) => {
+export const EditorTimeline = memo(({ editing, optimizer, ...props }: EditorTimelineProps) => {
   const errors = toGlobalErrorTexts(props.result);
+  const isOptimizing = optimizer.status === 'running';
   return (
-    <section aria-labelledby="live-timeline-title" className="min-w-0 border border-line bg-panel p-3">
-      <h2 id="live-timeline-title" className="label-caps mb-2.5 text-xs">
-        Timeline · live
-      </h2>
-      {errors.length > 0 && (
-        <div className="mb-2.5 flex flex-col gap-1.5">
-          {errors.map((text) => (
-            <NoticeBanner key={text} text={text} />
-          ))}
-        </div>
-      )}
-      <TimelineEditingContext value={editing}>
-        <FullTimeline {...props} />
-      </TimelineEditingContext>
+    <section aria-labelledby="live-timeline-title" aria-busy={isOptimizing} className="min-w-0 border border-line bg-panel p-3">
+      <div className="mb-2.5 flex items-baseline justify-between">
+        <h2 id="live-timeline-title" className="label-caps text-xs">
+          Timeline · live
+        </h2>
+        <OptimizeButton build={props.build} result={props.result} catalog={props.catalog} optimizer={optimizer} />
+      </div>
+      <div className="relative">
+        {errors.length > 0 && (
+          <div className="mb-2.5 flex flex-col gap-1.5">
+            {errors.map((text) => (
+              <NoticeBanner key={text} text={text} />
+            ))}
+          </div>
+        )}
+        <TimelineEditingContext value={editing}>
+          <FullTimeline {...props} />
+        </TimelineEditingContext>
+        {isOptimizing && <OptimizingOverlay percent={optimizer.percent} onStop={optimizer.stop} />}
+      </div>
     </section>
   );
 });

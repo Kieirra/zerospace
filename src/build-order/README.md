@@ -25,6 +25,16 @@ A pure engine (`engine/`) plays the build in ticks of 0.1 s:
 - the hero picked at match start comes for free at 0:15; the Legion has 3 heroes: that one and 2 bought at the Altar;
 - supply is capped at 200 for every faction;
 - a mercenary building has 1 slot when it completes, then gains 1 every 90 s, up to 4 (`productionCharges` in the data);
+- a mercenary building requires one supply building of the faction (Supply Platform, Sensor Platform or Turret Platform;
+  Nourishing Pod; Idal Conduit; Power Core): `RequiredBuildingsTags` `Building.Supply` of the game files, which the data
+  does not carry (`MERCENARY_BUILDING_REQUIRES`, `game-data/game-data.constants.ts`);
+- a recruit requires one building of the faction that unlocks its tier (`RequiredBuildingsTags`
+  `Research.Requirements.MercUnlock1/2/3` of the game files, which the data does not carry either): tier 1 Barracks
+  (Protectorate), Broodwomb, Barracks or Bestiary (Legion), Gyroforge, Spectral Foundry or Xyther Assembler; tier 2
+  Assembly Plant or Skydock, Incubator, Citadel, Molten Core; tier 3 War Foundry, Elderwomb, Terror Tower, World Forge.
+  The Corsair Rover, Deadeye and Raider are tier 1, the Hovercraft tier 2, the Flamer tier 3 (`MERCENARY_UNIT_TIERS`,
+  `MERCENARY_TIER_BUILDINGS`). The card reads `Build a Barracks or Bestiary first.`, a step forced in reads
+  `Requires Barracks or Bestiary.`, and the recruit waits until one of them is ready;
 - a Xol producer (Gyroforge, Spectral Foundry, Xyther Assembler) has 1 production charge when it completes, then gains 1
   every 35 s, up to 4 (see Xol below).
 
@@ -227,6 +237,82 @@ A Replicate copy is the queued tuple of its target with the producer `-2` (`[ref
   is over the lanes (else after the latest click), units on the hovered lane when it can make them; Ctrl/Cmd + D
   duplicates it in place; Ctrl/Cmd + Z, Ctrl + Y undo and redo; the letter of a card adds it.
 
+### Add requirements
+
+- The **Add requirements** box, at the top of Add step, left of ◂ (off by default, kept by the browser:
+  `theorycraft.autoRequires.v1`): a card whose producer, requirements or research location are missing in the build
+  adds them first, in their order, then itself, in one undo; the steps added are selected (US-010).
+- The buildings, researches and transformations go at the latest click of the build, the engine starts each one once
+  its requirements are ready; the units go in Auto. Where one building of a list is enough (a requirement of a
+  building, the tier of a recruit), the cheapest (Hexite + Flux) comes, the first on a tie, and none when the build has
+  one already; a building made by a transformation comes with its transformation and counts its
+  cost and the cost of the building it transforms (a Supply Platform, never a Sensor Platform). A research of unknown
+  location comes alone.
+- A merge comes with its inputs: the units of the build no merge takes first, then the steps that make the others,
+  merges included, each with its own chain (a Paradox on an empty Xol build: World Forge and its chain, then 2 Xyther
+  and a Defiant, 2 Spectron and a Synapse, a pack of Rollers and an Echo).
+- When the steps to add cost Flux and the build has no harvester of the faction yet, a node of harvesters
+  (`harvestersPerNode`, 3 Legion Labourers) comes too, before the first step that costs Flux, in the same undo: a
+  Terror Tank on an empty Legion build then starts with its whole chain. This holds for a card with nothing else
+  missing too.
+- When the supply is checked and the setup hero, the build and the steps to add pass the cap, the cheapest supply
+  building of the faction comes right before the step that passes it, as many as it needs, up to 200. The supply of
+  the build counts every step once, a loop included.
+- Every card of every faction and mercenary side is clicked so on an empty build in
+  `catalog/catalog.requires.all.data.test.ts`: every step added starts, without error, and every recruit comes with a
+  building of its tier.
+- The card stays off for a unit no building is known to make (its reason is kept), and when the chain would pass 200
+  steps (« Build is full »).
+
+## Optimize
+
+**Optimize**, at the top right of the timeline, replaces the build by one that gets its units out earlier, in one
+undo (US-010). No setting, no preview.
+
+- What keeps its order: every step of the build but its harvesters and supply buildings (bases, buildings, Altar
+  heroes, researches, transformations, units, merges, mercenary buildings and recruits) starts in the order of the
+  original build. Each may start earlier, never ahead of the one before it: the expand placed after the second hero
+  stays after it. The talents and events (Misc), the Replicate copies and the steps of unknown duration keep their time.
+- What moves: the harvesters and supply buildings of the build, anywhere. No step of the build ever leaves: each keeps
+  its uid, its pin and its loop.
+- What it may add, 12 steps at most (`MAX_ADDED_STEPS`) and never past 200: harvesters of the faction up to their cap,
+  the cheapest supply building of the faction when the supply is checked, and units on a producer of the build (the
+  unit it makes most, else one it can make), anywhere, never reordering the steps of the build. Never a base, another
+  building, a recruit nor a hero.
+- A genetic search (after EvolutionChamber and SCFusion) runs in Web Workers, one core left to the page and 4 workers
+  at most, each from its own seed: the hash of the link plus its index. The same build gives the same result.
+- A candidate is the steps of the build in their order, the harvesters, supply buildings and added steps placed among
+  them. One simulation (`simulateForScore`: the loop of `simulateBuild` without samples nor waits) chains it, each step
+  clicked once the one before it has started; those click times, to the whole second, become the times of the build,
+  which is simulated again to be scored. A step that starts there ahead of the one before it is clicked at the start of
+  that one, 10 times at most (`MAX_ORDER_FIXES`). A time `at` of a unit that the score does not need is taken out at
+  the end.
+- Score: weight × (Done − ready time) over the orders ready by the Done of the original build, loop copies included. A
+  unit weighs 20 + 10 × its tech depth + its Flux / 100 (9 at most), a base 15, a research or a transformation 5, a
+  harvester 5; buildings and supply buildings 0, their delay is paid on the units. Tech depth: the buildings of its
+  chain of requirements from the starting base, supply buildings aside (Thrall 1, Terror Tank 3); a recruit counts its
+  mercenary building and the chain of its tier (Legion: Corsair Rover 2, Flamer 4). A unit made by the building of its
+  name (Terror Tank, Strider) weighs as a unit.
+- Refused: a step in error, a step that never starts, a Done later than the original one, a base ready later than in
+  the original build (the n-th base against the n-th ready time of the original), and a step of the build that starts
+  ahead of the one before it (two may start at once). A base may come earlier; a harvester may come later, its weight
+  alone holds it.
+- Budget: every worker stops once the best score of all of them has not risen for 15 generations of the furthest one,
+  or after 6 s; a worker also stops alone after 15 generations without gain of its own. Population 20, 2 kept as they
+  are, tournament of 3, a crossover that takes the place of each harvester and supply building of the build from one
+  parent or the other, 1 to 3 mutations a child (swap two of them, shift one 1 to 5 places, add a harvester, a unit or
+  a supply building, remove an added step). The Legion opening of the tests stops after about 2 s with 4 workers.
+- The builds of the workers are simulated again on the page by `simulateBuild`: the best one applies only when it
+  scores higher than the original. Toast: `Done 3:16 → 3:12 · -0:04 · +3 Exalted` with Undo, `Done 6:42 · 0:00 · 14 steps
+  earlier` when the Done stays, `Done 6:42 · no gain` without Undo, ` · supply not checked` at the end for a faction
+  whose supply is not checked, `Optimize failed. Build unchanged.` when a worker fails.
+- While it searches, the timeline is blurred under `Optimizing… n %` and **Stop** (or Escape): the best build found so
+  far applies if it gains. The header, Add step and the shortcuts wait; the overlay stays 1.5 s at least. A build
+  changed meanwhile (another address) cancels the search.
+- Off on an empty build (`Empty build.`), with a step in error (`Steps in error.`), with only steps that never move
+  (`No step to optimize.`) or without Web Workers (`Not supported by this browser.`).
+- Limits: the weights, the budget and the added steps are provisional (`optimizer/optimizer.constants.ts`).
+
 ## Data and values
 
 - Game data: `data/wiki/` (read only), Steam build in `data/wiki/source.json`.
@@ -247,7 +333,8 @@ Open data points:
 
 ## Code
 
-- `src/build-order/`: the tool, one folder per component or concern (`engine`, `timeline`, `build-editor`, `link`, …).
+- `src/build-order/`: the tool, one folder per component or concern (`engine`, `timeline`, `build-editor`, `link`,
+  `optimizer`, …).
 - `src/pages/build-order/`: the page and the catalog of each side (`/build-order/<side>.json`).
 - Files stay under 250 lines.
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BARRACKS, BASE, LAB, RESEARCH, SENTINEL, WORKER, build } from '../engine/engine.fixtures.ts';
 import { ARMY, CATALOG, editing, queued, run, timed } from './build-editor.reducer.fixtures.ts';
+import { editorHistoryReducer } from './build-editor.history.ts';
 import { INITIAL_EDITOR_STATE, editorReducer } from './build-editor.reducer.ts';
 
 describe('Editor reducer: build life', () => {
@@ -136,5 +137,35 @@ describe('Editor reducer: paste and duplicate', () => {
     expect(timedRefused.isFull).toBe(true);
     expect(queuedRefused.build).toBe(full);
     expect(queuedRefused.isFull).toBe(true);
+  });
+});
+
+describe('Editor reducer: Optimize and Requires (US-010)', () => {
+  const start = { past: [], present: editing(ARMY), future: [], isEditingAuthor: false };
+
+  it('should replace the build in one undo entry, its added steps remembered, and undo back to the original', () => {
+    const optimized = { ...ARMY, queued: [...ARMY.queued, queued('s8', WORKER.id)] };
+    const replaced = editorHistoryReducer(start, { type: 'replace-build', build: optimized, addedUids: ['s8'] });
+
+    expect(replaced.past).toHaveLength(1);
+    expect(replaced.present).toMatchObject({ build: optimized, lastAddedUids: ['s8'] });
+    expect(editorHistoryReducer(replaced, { type: 'undo' }).present.build).toBe(ARMY);
+  });
+
+  it('should add a chain in its order, timed steps at its time and units in Auto, in one undo entry with new uids', () => {
+    const chain = editorHistoryReducer(start, { type: 'add-chain', entityIds: [LAB.id, RESEARCH.id, SENTINEL.id], at: 60, catalog: CATALOG });
+
+    expect(chain.past).toHaveLength(1);
+    expect(chain.present.lastAddedUids).toEqual(['s8', 's9', 's10']);
+    expect(chain.present.build?.timed.slice(-3)).toEqual([timed('s4', ARMY.timed[3].entityId, 60, 's3'), timed('s8', LAB.id, 60), timed('s9', RESEARCH.id, 60)]);
+    expect(chain.present.build?.queued.at(-1)).toEqual(queued('s10', SENTINEL.id));
+  });
+
+  it('should refuse a chain that passes 200 steps', () => {
+    const almostFull = build(Array.from({ length: 199 }, (_, index) => timed(`s${index + 1}`, BASE.id, index)));
+    const refused = run(almostFull, { type: 'add-chain', entityIds: [LAB.id, RESEARCH.id], at: 0, catalog: CATALOG });
+
+    expect(refused.build).toBe(almostFull);
+    expect(refused.isFull).toBe(true);
   });
 });

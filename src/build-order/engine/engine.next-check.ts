@@ -2,6 +2,7 @@ import { PERCENT, RESOURCES } from './engine.constants.ts';
 import { getFluxIncomePerTick, perTick } from './engine.economy.ts';
 import { getNextEffectTick, getOrderCost } from './engine.effects.ts';
 import { getSetupHeroTick } from './engine.heroes.ts';
+import { isChainHeld } from './engine.order-lists.ts';
 import type { OrderState, SimulationState, StartCheck } from './engine.internal.types.ts';
 import type { Resource, SimulationContext } from './engine.types.ts';
 
@@ -32,8 +33,9 @@ const getNextEventTick = (state: SimulationState) => {
     if (mine && mine.workers < mine.economy.workers) tick = Math.min(tick, mine.nextWorkerTick);
     if (stacks?.nextTick !== undefined) tick = Math.min(tick, stacks.nextTick);
   }
-  const nextTimed = state.timedOrders[state.timedCursor]?.plan.atTick;
-  if (nextTimed !== undefined) tick = Math.min(tick, nextTimed);
+  // A timed order held by the optimizer chain is released by a start, which always runs a full pass.
+  const nextTimed = state.timedOrders[state.timedCursor];
+  if (nextTimed?.plan.atTick !== undefined && !isChainHeld(nextTimed)) tick = Math.min(tick, nextTimed.plan.atTick);
   for (const { plan } of state.queuedOrders) {
     if (plan.atTick !== undefined && plan.atTick > state.tick) tick = Math.min(tick, plan.atTick);
   }

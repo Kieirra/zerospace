@@ -1,13 +1,20 @@
 import { byOrderThenName } from '../../wiki/wiki.helpers.ts';
 import { FACTION_ACCENTS } from '../../wiki/wiki.constants.ts';
-import { HERO_OVERRIDES, PRODUCTION_CHARGES_OVERRIDES, SUPPLY_PROVIDED_OVERRIDES } from '../game-data/game-data.constants.ts';
+import {
+  HERO_OVERRIDES,
+  MERCENARY_BUILDING_REQUIRES,
+  MERCENARY_TIER_BUILDINGS,
+  MERCENARY_UNIT_TIERS,
+  PRODUCTION_CHARGES_OVERRIDES,
+  SUPPLY_PROVIDED_OVERRIDES,
+} from '../game-data/game-data.constants.ts';
 import { isMadeByCharge, toMergeCost, toXolFields } from './catalog.merges.ts';
 import { toMiscEntities } from './catalog.misc.ts';
 import { toNameKinds } from './catalog.names.ts';
 import { toOfferedEntities } from './catalog.offer.ts';
 import type { EconomyStat } from '../../wiki/wiki-data.types.ts';
 import type { Entity } from '../../wiki/wiki.types.ts';
-import type { HeroOverride } from '../game-data/game-data.constants.ts';
+import type { HeroOverride, MercenaryTier } from '../game-data/game-data.constants.ts';
 import type { GameRules } from '../rules/rules.data.ts';
 import type {
   BuildEntity,
@@ -72,6 +79,34 @@ export const toSideCatalog = (side: Side, entities: Entity[], findImageUrl: (id:
   entities: [...toSideEntities(side, entities, findImageUrl), ...toMiscEntities(side, entities, findImageUrl)],
   nameKinds: toNameKinds(side.id, entities),
 });
+
+// The requirement of the mercenary buildings, known once the faction meets the mercenary side: a supply building of the
+// faction (MERCENARY_BUILDING_REQUIRES).
+export const withMercenaryBuildingRequires = (
+  entities: BuildEntity[],
+  factionId: string,
+  requires: Record<string, string[]> = MERCENARY_BUILDING_REQUIRES,
+): BuildEntity[] => {
+  const required = requires[factionId];
+  if (!required) return entities;
+  return entities.map((entity) => (entity.category === 'mercenary-building' ? { ...entity, requires: required } : entity));
+};
+
+// The requirement of the recruits, known once the faction meets the mercenary side: one building of the faction that
+// unlocks the tier of the recruit (MERCENARY_UNIT_TIERS, MERCENARY_TIER_BUILDINGS).
+export const withMercenaryRecruitRequires = (
+  entities: BuildEntity[],
+  factionId: string,
+  tiers: Record<string, MercenaryTier> = MERCENARY_UNIT_TIERS,
+  tierBuildings: Record<string, Record<MercenaryTier, string[]>> = MERCENARY_TIER_BUILDINGS,
+): BuildEntity[] => {
+  const buildings = tierBuildings[factionId];
+  if (!buildings) return entities;
+  return entities.map((entity) => {
+    const tier = entity.category === 'mercenary-unit' ? tiers[entity.id] : undefined;
+    return tier === undefined ? entity : { ...entity, requiresOneOf: [buildings[tier]] };
+  });
+};
 
 export const toBuildEntity = (
   entity: BuildableEntity,

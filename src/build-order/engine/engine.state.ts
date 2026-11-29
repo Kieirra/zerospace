@@ -91,9 +91,9 @@ const isReady = (instance: InstanceState, tick: number) => instance.readyTick <=
 export const hasReadyId = (state: SimulationState, id: string) =>
   state.instances.some((instance) => isReady(instance, state.tick) && instance.ids.has(id));
 
-// The requirements of the order are finished at this tick, read in the mode of its kind.
-export const areRequirementsReady = ({ plan, entity }: Pick<OrderState, 'plan' | 'entity'>, state: SimulationState, context: SimulationContext) =>
-  isRequirementMet(plan.requires, context.rules.requiresMode[entity.kind].value, (id) => hasReadyId(state, id));
+// The requirements of the order are finished at this tick: one id of each of its groups.
+export const areRequirementsReady = ({ plan }: Pick<OrderState, 'plan'>, state: SimulationState) =>
+  isRequirementMet(plan.requires, (id) => hasReadyId(state, id));
 
 // Built instance with one of the ids that can take the order.
 export const isReadyProducer = (instance: InstanceState, order: OrderState, tick: number) =>

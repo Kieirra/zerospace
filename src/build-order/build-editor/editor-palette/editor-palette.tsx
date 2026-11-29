@@ -1,8 +1,8 @@
+import { useState } from 'react';
 import { ActionPalette } from '../../action-palette/action-palette.tsx';
-import { toReplicateTarget } from '../../action-palette/action-palette.misc.ts';
-import { canProduceOn, toStepKind } from '../../build-order.helpers.ts';
-import { REPLICATE_UID } from '../../build-order.types.ts';
-import { toLatestAt } from '../build-editor.timed.ts';
+import { INITIAL_EDITOR_STATE, editorReducer } from '../build-editor.reducer.ts';
+import { readAutoRequires, saveAutoRequires } from '../build-editor.storage.ts';
+import { toAddAction } from './editor-palette.helpers.ts';
 import type { Dispatch, ReactNode } from 'react';
 import type { Build, BuildEntity } from '../../build-order.types.ts';
 import type { SimulationContext } from '../../engine/engine.types.ts';
@@ -16,25 +16,23 @@ interface EditorPaletteProps {
   // Top right of the panel header (the fold button).
   headerAction?: ReactNode;
   dispatch: Dispatch<EditorAction>;
+  // The steps a Requires click added: they become the selection.
+  onChainAdded: (uids: string[]) => void;
 }
 
-// 'Add step' of the editor. A building or research starts as soon as possible after the latest click of the build;
-// a unit goes to the selected building when it can make it, else Auto (Kieirra 2026-11-19). The Replicate card adds a
-// copy of the unit of the selected step, at the end of the queue (US-009).
-export const EditorPalette = ({ build, selectedStepUid, context, headerAction, dispatch }: EditorPaletteProps) => {
-  const { catalog } = context;
+// 'Add step' of the editor: a click adds the step of `toAddAction`; the steps a chain of Add requirements adds become
+// the selection (US-010).
+export const EditorPalette = ({ build, selectedStepUid, context, headerAction, dispatch, onChainAdded }: EditorPaletteProps) => {
+  const [isAutoRequires, setIsAutoRequires] = useState(readAutoRequires);
+  const changeAutoRequires = (isChecked: boolean) => {
+    setIsAutoRequires(isChecked);
+    saveAutoRequires(isChecked);
+  };
   const add = (entity: BuildEntity) => {
-    if (entity.category === 'replicate') {
-      const target = toReplicateTarget(build, catalog, selectedStepUid);
-      if (target) dispatch({ type: 'add-queued', entityId: target.id, producerUid: REPLICATE_UID });
-      return;
-    }
-    if (toStepKind(entity) === 'timed') {
-      dispatch({ type: 'add-timed', entityId: entity.id, at: toLatestAt(build) });
-      return;
-    }
-    const isCapable = selectedStepUid !== null && canProduceOn(entity, selectedStepUid, build, catalog);
-    dispatch({ type: 'add-queued', entityId: entity.id, ...(isCapable && selectedStepUid !== null ? { producerUid: selectedStepUid } : {}) });
+    const action = toAddAction(entity, build, context, selectedStepUid, isAutoRequires);
+    if (!action) return;
+    dispatch(action);
+    if (action.type === 'add-chain') onChainAdded(editorReducer({ ...INITIAL_EDITOR_STATE, build }, action).lastAddedUids);
   };
   return (
     <ActionPalette
@@ -43,6 +41,8 @@ export const EditorPalette = ({ build, selectedStepUid, context, headerAction, d
       context={context}
       selectedStepUid={selectedStepUid}
       headerAction={headerAction}
+      isAutoRequires={isAutoRequires}
+      onAutoRequiresChange={changeAutoRequires}
       onAdd={add}
     />
   );

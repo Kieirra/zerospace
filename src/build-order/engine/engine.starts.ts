@@ -68,7 +68,7 @@ export const startOrders = (state: SimulationState, context: SimulationContext) 
 
 const checkStart = (order: OrderState, state: SimulationState, context: SimulationContext, supplyCap: number | null): StartCheck => {
   const { plan, entity } = order;
-  if (plan.kind === 'timed' && !areRequirementsReady(order, state, context)) return { reason: 'requirement' };
+  if (plan.kind === 'timed' && !areRequirementsReady(order, state)) return { reason: 'requirement' };
   const instance = plan.thread === 'research' ? findResearchInstance(order, state) : undefined;
   if (plan.thread === 'research' && !instance) return { reason: 'producer-busy' };
   if (!hasArmyInputs(order, state)) return { reason: 'units' };

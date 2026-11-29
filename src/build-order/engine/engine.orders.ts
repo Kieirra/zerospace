@@ -1,7 +1,7 @@
 import { addToArmy } from './engine.army.ts';
 import { spawnOnFinish } from './engine.effects.ts';
 import { hasStack } from './engine.mercenaries.ts';
-import { flushWait, insertSorted } from './engine.order-lists.ts';
+import { flushWait, insertSorted, isChainHeld } from './engine.order-lists.ts';
 import { requeueRepeats } from './engine.repeat.ts';
 import { startOrders, toStartComparator } from './engine.starts.ts';
 import { areRequirementsReady, findFirstInLaneOrder, isReadyProducer } from './engine.state.ts';
@@ -74,7 +74,7 @@ export const flushWaits = (state: SimulationState) => {
 // Timed orders whose click time has come wait to start, in (atTick, tie) order (Kieirra 2026-11-19).
 const releaseTimed = (state: SimulationState, context: SimulationContext) => {
   let released = 0;
-  while (state.timedCursor < state.timedOrders.length && (state.timedOrders[state.timedCursor].plan.atTick ?? 0) <= state.tick) {
+  while (state.timedCursor < state.timedOrders.length && isDueTimed(state.timedOrders[state.timedCursor], state)) {
     release(state.timedOrders[state.timedCursor], state, context);
     state.timedCursor += 1;
     released += 1;
@@ -92,7 +92,7 @@ const releaseQueued = (state: SimulationState, context: SimulationContext) => {
   const heldLanes = new Set<string>();
   let released = 0;
   state.queuedOrders = state.queuedOrders.filter((order) => {
-    if (isBeforeItsTime(order, state)) return true;
+    if (isBeforeItsTime(order, state) || isChainHeld(order)) return true;
     const isReleased = tryRelease(order, state, context, heldLanes);
     if (isReleased) released += 1;
     else if (order.plan.producerUid !== undefined) heldLanes.add(order.plan.producerUid);
@@ -110,7 +110,7 @@ const release = (order: OrderState, state: SimulationState, context: SimulationC
 
 const tryRelease = (order: OrderState, state: SimulationState, context: SimulationContext, heldLanes: Set<string>) => {
   const { plan } = order;
-  if (!areRequirementsReady(order, state, context)) return false;
+  if (!areRequirementsReady(order, state)) return false;
   if (plan.thread !== undefined) {
     const instance = plan.producerUid === undefined ? findAutoInstance(order, state) : findPinnedInstance(order, state, heldLanes);
     if (!instance) return false;
@@ -120,6 +120,8 @@ const tryRelease = (order: OrderState, state: SimulationState, context: Simulati
   release(order, state, context);
   return true;
 };
+
+const isDueTimed = (order: OrderState, state: SimulationState) => (order.plan.atTick ?? 0) <= state.tick && !isChainHeld(order);
 
 const isBeforeItsTime = ({ plan }: OrderState, state: SimulationState) => plan.atTick !== undefined && plan.atTick > state.tick;
 

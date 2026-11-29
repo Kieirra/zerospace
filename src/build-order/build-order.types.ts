@@ -73,6 +73,8 @@ export interface BuildEntity {
   duration: number | null;
   producedBy: string[];
   requires: string[];
+  // Groups of which one id each is needed, besides `requires` (a recruit: one building of its tier, US-010).
+  requiresOneOf?: string[][];
   appliesTo: string[];
   transformsInto?: string;
   exclusiveGroup?: string;

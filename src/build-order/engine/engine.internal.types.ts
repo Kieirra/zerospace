@@ -25,8 +25,9 @@ export interface PlannedStep {
   rank: StartRank;
   // Index in `timed` or in `queued`: breaks the ties of the start priority.
   tie: number;
-  // Requirements kept for the start: the ones absent from the build are dropped.
-  requires: string[];
+  // Requirement groups kept for the start, each met by one of its ids (toRequirementGroups): the ids absent from the
+  // build are dropped.
+  requires: string[][];
   // Ids an instance must have to take the order; empty = outside any thread (shown on the base lane).
   producerIds: string[];
   thread?: Thread;
@@ -104,6 +105,8 @@ export interface OrderState {
   inputs?: ArmyUnit[];
   // Merge or Replicate copy, once started: the lane it shows on, it has no producer.
   laneId?: string;
+  // Optimizer chain only (US-010): the order of the previous gene; not released before that one starts.
+  after?: OrderState;
 }
 
 // A unit of the army (US-009): made by an order, a merge, a copy or a talent, never lost.

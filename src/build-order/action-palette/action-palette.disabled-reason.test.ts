@@ -44,7 +44,8 @@ describe('toTileDisabledReason: producer', () => {
 
   it('should ask for a mercenary building first for its recruit', () => {
     expect(reasonOf(protectorate(), 'marran/unit/marran-badger')).toBe('Build a Marran Bulwark first.');
-    expect(reasonOf(protectorate([['marran/building/marran-bulwark', 1]]), 'marran/unit/marran-badger')).toBeNull();
+    // The Badger is a tier 2 recruit: an Assembly Plant (or a Skydock) unlocks it (MercUnlock2).
+    expect(reasonOf(protectorate([['marran/building/marran-bulwark', 1], ['protectorate/building/assembly-plant', 1]]), 'marran/unit/marran-badger')).toBeNull();
   });
 });
 
@@ -75,6 +76,31 @@ describe('toTileDisabledReason: requirements', () => {
   });
 });
 
+// Recruits need one building of their tier (MercUnlock1/2/3 of the game files, US-010).
+describe('toTileDisabledReason: tier of a recruit', () => {
+  const OUTPOST: [string, number] = ['free-corsairs/building/free-corsair-mercenary-outpost', 1];
+  const ROVER = 'free-corsairs/unit/corsair-rover';
+  const FLAMER = 'free-corsairs/unit/corsair-flamer';
+  const corsairs = (timed: [string, number][]) => toBuild('the-legion', 'free-corsairs', [OUTPOST, ...timed]);
+
+  it('should ask for one building of the tier, joined with or', () => {
+    expect(reasonOf(corsairs([]), ROVER)).toBe('Build a Barracks or Bestiary first.');
+  });
+
+  it('should take any building of the tier', () => {
+    expect(reasonOf(corsairs([['the-legion/building/bestiary', 1]]), ROVER)).toBeNull();
+    expect(reasonOf(corsairs([['the-legion/building/barracks', 1]]), ROVER)).toBeNull();
+  });
+
+  it('should ask for the building of tier 3 when the build has only one of tier 1', () => {
+    expect(reasonOf(corsairs([['the-legion/building/barracks', 1]]), FLAMER)).toBe('Build a Terror Tower first.');
+  });
+
+  it('should ask for the mercenary building before the tier', () => {
+    expect(reasonOf(toBuild('the-legion', 'free-corsairs', []), ROVER)).toBe('Build a Free Corsair Mercenary Outpost first.');
+  });
+});
+
 describe('toTileDisabledReason: once per build', () => {
   it('should refuse a research already in the build', () => {
     const build = protectorate([MECHANICAL_LAB, ['protectorate/upgrade/jetpack', 2]]);
@@ -92,8 +118,8 @@ describe('toTileDisabledReason: once per build', () => {
   it('should allow one copy of a mercenary building per match', () => {
     const bulwark = 'marran/building/marran-bulwark';
 
-    expect(reasonOf(protectorate(), bulwark)).toBeNull();
-    expect(reasonOf(protectorate([[bulwark, 1]]), bulwark)).toBe('Only one per match.');
+    expect(reasonOf(protectorate([SUPPLY_PLATFORM]), bulwark)).toBeNull();
+    expect(reasonOf(protectorate([SUPPLY_PLATFORM, [bulwark, 1]]), bulwark)).toBe('Only one per match.');
   });
 
   it('should keep a building available more than once', () => {
@@ -118,5 +144,30 @@ describe('toTileDisabledReason: Altar heroes', () => {
     const build = legion(['the-legion/hero/inquisitress', 'the-legion/hero/galavax']);
 
     expect(reasonOf(build, 'the-legion/hero/kraegar')).toBe('No hero slot left: 3 heroes at most.');
+  });
+});
+
+describe('toTileDisabledReason: Requires (US-010)', () => {
+  const autoReasonOf = (build: Build, entityId: string) => {
+    const context = toRealContext(build);
+    const entity = context.catalog.get(entityId);
+    if (!entity) throw new Error(`Unknown entity ${entityId}`);
+    return toTileDisabledReason(entity, build, context, true);
+  };
+  const empty = toBuild('the-legion', null, []);
+
+  it('should enable a card whose producer and requirements can be added', () => {
+    expect(autoReasonOf(empty, 'the-legion/building/terror-tank')).toBeNull();
+    expect(autoReasonOf(protectorate(), SENTINEL)).toBeNull();
+  });
+
+  it('should keep the reason of a unit made by nothing in the data', () => {
+    expect(autoReasonOf(protectorate(), 'protectorate/hero/prefect-aster')).toBe('Producer unknown in the game data.');
+  });
+
+  it('should say the build is full when the chain does not fit in 200 steps', () => {
+    const almostFull = toBuild('the-legion', null, [], Array<string>(198).fill('the-legion/unit/scouting-drone'));
+
+    expect(autoReasonOf(almostFull, 'the-legion/building/terror-tank')).toBe('Build is full: 200 steps at most.');
   });
 });

@@ -10,6 +10,8 @@ export interface SimulationContext {
   startingBuildingId?: string;
   rules: GameRules;
   values: ResolvedGameValues;
+  // `isSupplyChecked` of the values and faction entities, computed once: the supply cap reads it at every start pass.
+  isSupplyChecked: boolean;
   // Setup hero pool of the faction and mercenary (`getHeroPool`).
   heroPoolIds: string[];
 }

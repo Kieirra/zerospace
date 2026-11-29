@@ -73,5 +73,9 @@ export const toXolBuild = (timed: [string, number][], queued: Omit<QueuedStep, '
 // The Xol catalog with its talents, a full bank and the supply left unchecked: the rules of US-009 alone.
 export const toXolContext = (build: Build): SimulationContext => {
   const context = createSimulationContext(build, getCatalogWithMisc('the-xol'), null);
-  return { ...context, values: { ...context.values, startingHexite: known(5000), startingFlux: known(5000), startingSupply: unknown() } };
+  return {
+    ...context,
+    values: { ...context.values, startingHexite: known(5000), startingFlux: known(5000), startingSupply: unknown() },
+    isSupplyChecked: false,
+  };
 };

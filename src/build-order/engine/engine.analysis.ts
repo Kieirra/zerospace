@@ -17,7 +17,7 @@ import { resolvePlacement, toBuildScope, toNames } from './engine.placement.ts';
 import { toStepEntity } from './engine.replicate.ts';
 import type { StepKind } from '../build-order.helpers.ts';
 import type { Build, BuildEntity, QueuedStep, TimedStep } from '../build-order.types.ts';
-import type { RequiresMode, StartRank } from '../rules/rules.data.ts';
+import type { GameRules, RequiresMode, StartRank } from '../rules/rules.data.ts';
 import type { HeroSlots, PlannedStep } from './engine.internal.types.ts';
 import type { BuildScope } from './engine.placement.ts';
 import type { Diagnostic, SimulationContext } from './engine.types.ts';
@@ -39,16 +39,32 @@ export const analyzeBuild = (build: Build, context: SimulationContext, heroSlots
   return [...timed, ...queued];
 };
 
-export const isRequirementMet = (requires: string[], mode: RequiresMode, hasId: (id: string) => boolean) =>
-  mode === 'any' ? requires.length === 0 || requires.some(hasId) : requires.every(hasId);
+// Groups of requirements, each met by one of its ids: `requires` read in the mode of its kind (one group when one is
+// enough, one group by id when all are needed), then `requiresOneOf` (a recruit: one building of its tier, US-010).
+export const toRequirementGroups = (
+  entity: Pick<BuildEntity, 'kind' | 'requires' | 'requiresOneOf'>,
+  rules: Pick<GameRules, 'requiresMode'>,
+) => [
+  ...toModeGroups(entity.requires, rules.requiresMode[entity.kind].value),
+  ...(entity.requiresOneOf ?? []),
+];
 
-// Requirements still missing, joined by 'or' when one is enough; null when they are met.
+export const isRequirementMet = (groups: string[][], hasId: (id: string) => boolean) => groups.every((group) => group.some(hasId));
+
+// Requirements of `requires` still missing, joined by 'or' when one is enough; null when they are met.
 export const toMissingRequires = (requires: string[], mode: RequiresMode, has: (id: string) => boolean) =>
-  isRequirementMet(requires, mode, has)
+  isRequirementMet(toModeGroups(requires, mode), has)
     ? null
     : { ids: mode === 'any' ? requires : requires.filter((id) => !has(id)), conjunction: toRequiresConjunction(mode) };
 
+// Groups of `requiresOneOf` with none of their ids.
+export const toMissingOneOf = ({ requiresOneOf = [] }: Pick<BuildEntity, 'requiresOneOf'>, has: (id: string) => boolean) =>
+  requiresOneOf.filter((group) => !group.some(has));
+
 export const toRequiresConjunction = (mode: RequiresMode): 'or' | 'and' => (mode === 'any' ? 'or' : 'and');
+
+const toModeGroups = (requires: string[], mode: RequiresMode) =>
+  mode === 'any' ? (requires.length === 0 ? [] : [requires]) : requires.map((id) => [id]);
 
 // Class of the start priority (`rules.startPriority`), read from the data. A harvester is a unit, unless the order
 // gives it its own class (The Legion, Kieirra 2026-11-19).
@@ -199,13 +215,17 @@ const findMercenaryConflict = (entity: BuildEntity, context: SimulationContext, 
   return times.length < copies ? undefined : duplicateMercenaryBuilding(entity.displayName, copies, times[0]);
 };
 
-// A requirement absent from the build is reported and dropped: the step is still placed.
+// A requirement absent from the build is reported and dropped: the step is still placed. A group with none of its ids
+// in the build is dropped whole.
 const resolveRequires = (entity: BuildEntity, context: SimulationContext, scope: BuildScope, diagnostics: Diagnostic[]) => {
   const mode = context.rules.requiresMode[entity.kind].value;
   const isInBuild = (id: string) => scope.available.has(id);
   const missing = toMissingRequires(entity.requires, mode, isInBuild);
   if (missing) diagnostics.push(missingRequirement(toNames(missing.ids, context.catalog), missing.conjunction));
-  return entity.requires.filter(isInBuild);
+  for (const group of toMissingOneOf(entity, isInBuild)) diagnostics.push(missingRequirement(toNames(group, context.catalog), 'or'));
+  return toRequirementGroups(entity, context.rules)
+    .map((group) => group.filter(isInBuild))
+    .filter((group) => group.length > 0);
 };
 
 const isHarvesterAllowed = (entity: BuildEntity, context: SimulationContext, tracker: Tracker) => {

@@ -12,13 +12,16 @@ import {
 import { BUILD_FULL_TEXT } from '../build-editor/build-editor.constants.ts';
 import { isEmptyBuild, isFullBuild, toAllSteps, toOnceRuleReason } from '../build-editor/build-editor.helpers.ts';
 import { toMergeRecipeLine } from '../catalog/catalog.merges.ts';
-import { toMissingRequires } from '../engine/engine.analysis.ts';
+import { toRequiredSteps } from '../catalog/catalog.requires.ts';
+import { toMissingOneOf, toMissingRequires } from '../engine/engine.analysis.ts';
 import { missingRequirement } from '../engine/engine.diagnostics.ts';
 import { toUnobtainableInputs } from '../engine/engine.merges.ts';
 import { toBuildScope, toNames } from '../engine/engine.placement.ts';
 import { MERGE_ORDER } from '../game-data/game-data.constants.ts';
+import { MAX_STEPS } from '../link/link.constants.ts';
 import { toMiscLabelParts, toMiscOrder, toTopBarTiles } from './action-palette.misc.ts';
 import type { Build, BuildCatalog, BuildEntity, EntityCategory } from '../build-order.types.ts';
+import type { RequiresContext } from '../catalog/catalog.requires.ts';
 import type { GameRules } from '../rules/rules.data.ts';
 
 export type PaletteTabId = 'buildings' | 'units' | 'research' | 'mercenary' | 'misc';
@@ -48,15 +51,24 @@ export interface PaletteContext {
   catalog: BuildCatalog;
   rules: GameRules;
   startingBuildingId?: string;
+  // Research locations and supply, for the steps of Add requirements (US-010).
+  values?: RequiresContext['values'];
+  isSupplyChecked?: boolean;
 }
 
-// `selectedStepUid`: the step selected on the timeline, the target of the Replicate card (US-009).
-export const toPaletteTabs = (build: Build, context: PaletteContext, selectedStepUid: string | null = null): PaletteTab[] => {
+// `selectedStepUid`: the step selected on the timeline, the target of the Replicate card (US-009). `isAutoRequires`: the
+// Requires box (US-010).
+export const toPaletteTabs = (
+  build: Build,
+  context: PaletteContext,
+  selectedStepUid: string | null = null,
+  isAutoRequires = false,
+): PaletteTab[] => {
   const entities = [...context.catalog.values()].sort(byOrderThenName);
   const toTiles = (categories: EntityCategory[], sideId?: string) =>
     entities
       .filter((entity) => categories.includes(entity.category) && !entity.isVariant && (!sideId || entity.sideId === sideId))
-      .map((entity) => toTile(entity, build, context));
+      .map((entity) => toTile(entity, build, context, isAutoRequires));
   // Altar heroes, only where heroes are paid for (Legion): after the units (Kieirra 2026-11-19).
   const heroes = context.rules.heroes.paidHeroSlots.value > 0 ? toTiles(['hero'], build.factionId) : [];
   const tabs: PaletteTab[] = [
@@ -88,11 +100,21 @@ export const toResearchOrder = (tiles: PaletteTileData[], catalog: BuildCatalog)
     .map(({ tile }) => tile);
 
 // First reason the entity cannot be added to the build (Kieirra 2026-11-19), null when it can: the tile is disabled.
-export const toTileDisabledReason = (entity: BuildEntity, build: Build, context: Pick<PaletteContext, 'catalog' | 'rules'>) => {
+// With Requires (US-010), a missing producer or requirement is no reason when its chain can be added.
+export const toTileDisabledReason = (
+  entity: BuildEntity,
+  build: Build,
+  context: Pick<PaletteContext, 'catalog' | 'rules' | 'values' | 'isSupplyChecked'>,
+  isAutoRequires = false,
+) => {
   const { catalog, rules } = context;
   if (isFullBuild(build)) return BUILD_FULL_TEXT;
   const others = toAllSteps(build).flatMap(({ entityId }) => catalog.get(entityId) ?? []);
   const { available } = toBuildScope(build, catalog);
+  const steps = isAutoRequires ? toRequiredSteps(entity, build, context) : null;
+  if (steps !== null) {
+    return toAllSteps(build).length + steps.length > MAX_STEPS ? BUILD_FULL_TEXT : toOnceRuleReason(entity, others, build, rules);
+  }
   const isQueued = toStepKind(entity) === 'queued';
   // A merge has no producer: the producers of its tier 1 units (US-009).
   const producerIds =
@@ -101,7 +123,10 @@ export const toTileDisabledReason = (entity: BuildEntity, build: Build, context:
   if (isQueued && producerIds.length > 0 && (entity.category === 'merge' || toCapableProducerUids(entity, build, catalog).length === 0)) {
     return `Build a ${joinNames(toNames([...new Set(producerIds)], catalog), 'or')} first.`;
   }
-  const missing = toMissingRequires(entity.requires, rules.requiresMode[entity.kind].value, (id) => available.has(id));
+  const isAvailable = (id: string) => available.has(id);
+  const [missingOneOf] = toMissingOneOf(entity, isAvailable);
+  if (missingOneOf) return `Build a ${joinNames(toNames(missingOneOf, catalog), 'or')} first.`;
+  const missing = toMissingRequires(entity.requires, rules.requiresMode[entity.kind].value, isAvailable);
   if (missing) return missingRequirement(toNames(missing.ids, catalog), missing.conjunction).message;
   return toOnceRuleReason(entity, others, build, rules);
 };
@@ -175,9 +200,9 @@ const byResearchPlace = (a: ResearchPlace, b: ResearchPlace) =>
 
 const byOrderThenMissing = (a?: BuildEntity, b?: BuildEntity) => (a && b ? byOrderThenName(a, b) : Number(!a) - Number(!b));
 
-const toTile = (entity: BuildEntity, build: Build, context: PaletteContext): PaletteTileData => ({
+const toTile = (entity: BuildEntity, build: Build, context: PaletteContext, isAutoRequires: boolean): PaletteTileData => ({
   entity,
-  disabledReason: toTileDisabledReason(entity, build, context),
+  disabledReason: toTileDisabledReason(entity, build, context, isAutoRequires),
   status: toTileStatus(entity, build),
 });
 

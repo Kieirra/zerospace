@@ -12,8 +12,10 @@ const SUPPLY_PLATFORM = 'protectorate/building/supply-platform';
 const BARRACKS = 'protectorate/building/barracks';
 const COMMANDO = 'protectorate/unit/commando';
 
-// Bulwark at 0:00 (ready at 0:50), recruits 'u1', 'u2'…
-const marranBuild = (recruits: number) => toBuild('protectorate', 'marran', [[BULWARK, 0]], Array<string>(recruits).fill(SKIMMER));
+// Bulwark at 0:00 (ready at 0:50), recruits 'u1', 'u2'… The Barracks unlocks the Pulse Skimmer (tier 1, MercUnlock1):
+// clicked after the Bulwark, it is ready before it.
+const marranBuild = (recruits: number) =>
+  toBuild('protectorate', 'marran', [[BULWARK, 0], [BARRACKS, 0]], Array<string>(recruits).fill(SKIMMER));
 
 // The Bulwark costs 25 Flux (Steam build 26864440) and the base mines none: the starting Flux pays it, nothing more.
 const withValues = (build: Build, values: Partial<ResolvedGameValues>): SimulationContext => {
@@ -92,13 +94,16 @@ describe('Mercenaries: known stack rule (CA6)', () => {
 });
 
 describe('Mercenaries: recruits never hold the others', () => {
-  // No harvester: the Flux of the Sharpshooter never comes, the Supply Platform still starts at its click time.
+  // No harvester: the Flux of the Sharpshooter never comes, the second Supply Platform still starts at its click time.
+  // The first one is the supply building the Bulwark requires: the Bulwark is ready at 1:02, the second one comes after.
   it('should start a later building while a recruit waits for its resources', () => {
-    const result = simulateMarran(toBuild('protectorate', 'marran', [[BULWARK, 0], [SUPPLY_PLATFORM, 60]], [SHARPSHOOTER]));
-    const platform = result.orders.find(({ stepUid }) => stepUid === 'b2');
+    const result = simulateMarran(toBuild('protectorate', 'marran', [[SUPPLY_PLATFORM, 0], [BULWARK, 0], [SUPPLY_PLATFORM, 90]], [SHARPSHOOTER]));
+    const platform = result.orders.find(({ stepUid }) => stepUid === 'b3');
+    const bulwark = result.lanes.find(({ entityId }) => entityId === BULWARK);
 
-    expect(platform).toMatchObject({ clickAt: 60, startAt: 60, waits: {} });
-    expect(result.orders.find(({ stepUid }) => stepUid === 'u1')).toMatchObject({ clickAt: 50, startAt: null });
+    expect(bulwark?.readyAt).toBeLessThan(90);
+    expect(platform).toMatchObject({ clickAt: 90, startAt: 90, waits: {} });
+    expect(result.orders.find(({ stepUid }) => stepUid === 'u1')).toMatchObject({ clickAt: bulwark?.readyAt, startAt: null });
   });
 
   it('should recruit on its own building, never held behind the units of the Barracks', () => {

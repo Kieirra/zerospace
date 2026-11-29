@@ -1,4 +1,6 @@
 import { STEAM_BUILD_ID } from '../../shared/site.constants.ts';
+import { toStepKind } from '../build-order.helpers.ts';
+import { MAX_STEPS } from '../link/link.constants.ts';
 import { createStepUids, isEmptyBuild, isFullBuild, isOnSide, removeSteps, toAllSteps, withOptional } from './build-editor.helpers.ts';
 import { toDuplicatedSteps, toPastedSteps } from './build-editor.clipboard.ts';
 import {
@@ -59,7 +61,11 @@ export type EditorAction =
   | { type: 'set-replicate-target'; uid: string; entityId: string }
   | { type: 'remove-steps'; uids: string[]; catalog: BuildCatalog }
   | { type: 'paste-steps'; steps: ClipboardSteps; target: PasteTarget; catalog: BuildCatalog }
-  | { type: 'duplicate-steps'; uids: string[]; catalog: BuildCatalog };
+  | { type: 'duplicate-steps'; uids: string[]; catalog: BuildCatalog }
+  // Optimize (US-010): the whole build at once, one undo entry (a load would clear the history).
+  | { type: 'replace-build'; build: Build; addedUids: string[] }
+  // Requires (US-010): the missing buildings and researches then the step, timed ones at `at`, units in Auto.
+  | { type: 'add-chain'; entityIds: string[]; at: number; catalog: BuildCatalog };
 
 export const INITIAL_EDITOR_STATE: EditorState = { build: null, lastAddedUids: [], isFull: false, skippedCount: 0 };
 
@@ -124,6 +130,13 @@ export const editorReducer = (state: EditorState, action: EditorAction): EditorS
       return toCopiedState(state, toPastedSteps(build, action.steps, action.target, action.catalog), action.catalog);
     case 'duplicate-steps':
       return toCopiedState(state, toDuplicatedSteps(build, action.uids, action.catalog), action.catalog);
+    case 'replace-build':
+      return toState(state, action.build, action.addedUids);
+    case 'add-chain': {
+      if (build.timed.length + build.queued.length + action.entityIds.length > MAX_STEPS) return { ...state, isFull: true };
+      const uids = createStepUids(build, action.entityIds.length);
+      return toState(state, addChain(build, action, uids), uids);
+    }
   }
 };
 
@@ -150,6 +163,14 @@ const toCopiedState = (state: EditorState, result: ClipboardResult, catalog: Bui
   const next = toState(state, build, result.addedUids.filter((uid) => steps.has(uid)));
   return { ...next, skippedCount: result.skippedCount };
 };
+
+// Same uid order as the chain: at the same `at`, the canonical order keeps it.
+const addChain = (build: Build, { entityIds, at, catalog }: Extract<EditorAction, { type: 'add-chain' }>, uids: string[]) =>
+  entityIds.reduce((current, entityId, index) => {
+    const entity = catalog.get(entityId);
+    const uid = uids[index];
+    return entity && toStepKind(entity) === 'queued' ? addQueued(current, { uid, entityId }) : addTimed(current, { uid, entityId, at });
+  }, build);
 
 const withoutOrphans = (build: Build, catalog: BuildCatalog) => dropOrphanUnits(build, catalog);
 
