@@ -12,17 +12,29 @@ interface HeaderButtonProps {
   tooltip?: string;
   // To give the focus back (Optimize, US-010).
   ref?: Ref<HTMLButtonElement>;
+  // Id of the tooltip of Optimize and Rework while it shows (US-010).
+  describedBy?: string;
   children: ReactNode;
 }
 
 // Undo, Redo, Reset and Copy as BO: off when there is nothing to do.
-export const HeaderButton = ({ size, isDisabled, onClick, label, tooltip, ref, children }: HeaderButtonProps) => (
+export const HeaderButton = ({
+  size,
+  isDisabled,
+  onClick,
+  label,
+  tooltip,
+  ref,
+  describedBy,
+  children,
+}: HeaderButtonProps) => (
   <button
     ref={ref}
     type="button"
     disabled={isDisabled}
     title={tooltip ?? label}
     aria-label={label}
+    aria-describedby={describedBy}
     onClick={onClick}
     className={clsx(
       'cursor-pointer border border-line bg-surface py-1.5 text-sm hover:bg-surface-hover',

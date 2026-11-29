@@ -8,13 +8,14 @@ import { simulateBuild } from '../engine/engine.ts';
 import { MAX_STEPS } from '../link/link.constants.ts';
 import { MAX_ADDED_STEPS } from './optimizer.constants.ts';
 import { isSupplyBuilding, toGenome } from './optimizer.genome.ts';
+import { toRemovableUids } from './optimizer.removable.ts';
 import { toBaseDeadlines } from './optimizer.score.ts';
 import { toWeights } from './optimizer.weights.ts';
 import type { Build, BuildEntity } from '../build-order.types.ts';
 import type { SimulationContext, SimulationResult } from '../engine/engine.types.ts';
 import type { GenomeBase } from './optimizer.genome.ts';
 import type { BaseDeadlines } from './optimizer.score.ts';
-import type { Gene } from './optimizer.types.ts';
+import type { Gene, OptimizerMode } from './optimizer.types.ts';
 
 // What the optimizer may add (US-010).
 export interface Additions {
@@ -41,11 +42,13 @@ export interface Problem extends GenomeBase {
   // Uids of the anchors in that order: a candidate never starts them in another one.
   anchorUids: string[];
   additions: Additions;
+  // Steps Rework may remove; none with Optimize.
+  removableUids: ReadonlySet<string>;
   // Supply at the match start (setup hero included) and its cap; null when the supply is not checked.
   supply: { starting: number; heroSupply: number; cap: number } | null;
 }
 
-export const toProblem = (build: Build, context: SimulationContext): Problem => {
+export const toProblem = (build: Build, context: SimulationContext, mode: OptimizerMode = 'optimize'): Problem => {
   const result = simulateBuild(build, context);
   return {
     base: build,
@@ -53,13 +56,14 @@ export const toProblem = (build: Build, context: SimulationContext): Problem => 
     horizon: result.endTime,
     weights: toWeights(context),
     baseDeadlines: toBaseDeadlines(result, context.catalog),
-    ...toGenome(build, result, context),
+    ...toGenome(build, result, context, mode),
     additions: {
       maxCount: Math.max(0, Math.min(MAX_ADDED_STEPS, MAX_STEPS - build.timed.length - build.queued.length)),
       harvester: toHarvesterAddition(build, context),
       supplyId: toSupplyId(build, context),
       producers: toProducers(build, result, context),
     },
+    removableUids: mode === 'rework' ? toRemovableUids(build, context.catalog) : new Set(),
     supply: toSupplyStart(build, context),
   };
 };

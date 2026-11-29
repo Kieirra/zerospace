@@ -1,4 +1,5 @@
 import { MAX_SHIFT } from './optimizer.constants.ts';
+import { isRemovedGene } from './optimizer.genome.ts';
 import type { Problem } from './optimizer.problem.ts';
 import type { Random } from './optimizer.random.ts';
 import type { FreeGene, Gene } from './optimizer.types.ts';
@@ -6,7 +7,7 @@ import type { FreeGene, Gene } from './optimizer.types.ts';
 type Operator = (genome: Gene[], problem: Problem, random: Random) => Gene[];
 
 // One mutation drawn among the ones that can apply (US-010): only the free genes move, an anchor never does, and a gene
-// of the original build is never removed.
+// of the original build is never removed but a duplicate producer building with Rework.
 export const mutate: Operator = (genome, problem, random) => {
   const operators = toOperators(genome, problem);
   return operators.length === 0 ? genome : random.pick(operators)(genome, problem, random);
@@ -63,6 +64,31 @@ export const removeAdded: Operator = (genome, _problem, random) => {
   return added.length === 0 ? genome : genome.toSpliced(random.pick(added), 1);
 };
 
+// Rework: a duplicate producer building leaves the build, or a removed one comes back.
+export const toggleRemoval: Operator = (genome, problem, random) => {
+  const indexes = toRemovalIndexes(genome, problem);
+  if (indexes.length === 0) return genome;
+  const index = random.pick(indexes);
+  const gene = genome[index];
+  if (gene.kind !== 'free') return genome;
+  return genome.with(index, isRemovedGene(gene) ? { kind: 'free', uid: gene.uid } : { ...gene, isRemoved: true });
+};
+
+// The removable genes a toggle may flip: any removed one, a kept one while another step of its entity stays.
+export const toRemovalIndexes = (genome: Gene[], problem: Pick<Problem, 'removableUids' | 'steps'>) => {
+  if (problem.removableUids.size === 0) return [];
+  const entityOf = (uid: string) => problem.steps.get(uid)?.step.entityId;
+  const kept = new Map<string | undefined, number>();
+  for (const gene of genome) {
+    if (gene.kind !== 'added' && !isRemovedGene(gene)) kept.set(entityOf(gene.uid), (kept.get(entityOf(gene.uid)) ?? 0) + 1);
+  }
+  return genome.flatMap((gene, index) =>
+    gene.kind === 'free' && problem.removableUids.has(gene.uid) && (isRemovedGene(gene) || (kept.get(entityOf(gene.uid)) ?? 0) > 1)
+      ? [index]
+      : [],
+  );
+};
+
 const toOperators = (genome: Gene[], problem: Problem) => {
   const { harvester, supplyId, producers, maxCount } = problem.additions;
   const added = genome.filter((gene) => gene.kind === 'added');
@@ -76,12 +102,14 @@ const toOperators = (genome: Gene[], problem: Problem) => {
     ...(canAdd && producers.length > 0 ? [addUnit] : []),
     ...(canAdd && supplyId ? [addSupply] : []),
     ...(added.length > 0 ? [removeAdded] : []),
+    ...(toRemovalIndexes(genome, problem).length > 0 ? [toggleRemoval] : []),
   ];
 };
 
 const insertAt = (genome: Gene[], gene: Gene, random: Random) => genome.toSpliced(random.int(genome.length + 1), 0, gene);
 
-const toFreeIndexes = (genome: Gene[]) => genome.flatMap((gene, index) => (gene.kind === 'anchor' ? [] : [index]));
+// A removed gene is out of the build: moving it would change nothing.
+const toFreeIndexes = (genome: Gene[]) => genome.flatMap((gene, index) => (gene.kind === 'anchor' || isRemovedGene(gene) ? [] : [index]));
 
 // A free gene, its index and the number of anchors before it.
 interface FreePlace {

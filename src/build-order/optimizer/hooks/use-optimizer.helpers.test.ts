@@ -34,14 +34,14 @@ describe('Optimize hook helpers (US-010)', () => {
   });
 
   it('should tell the Done before and after, the gain and the steps added', () => {
-    const gain = { kind: 'gain' as const, doneBefore: 402, doneAfter: 358, isSupplyChecked: true };
+    const gain = { kind: 'gain' as const, mode: 'optimize' as const, doneBefore: 402, doneAfter: 358, isSupplyChecked: true };
     const added = [{ entityId: HARVESTER.id, count: 2 }, { entityId: SUPPLY_PLATFORM.id, count: 1 }];
 
     expect(toOutcomeMessage({ ...gain, added }, CATALOG)).toBe('Done 6:42 → 5:58 · -0:44 · +2 Harvester · +1 Supply Platform');
     expect(toOutcomeMessage({ ...gain, doneAfter: 402, earlierCount: 14 }, CATALOG)).toBe('Done 6:42 · 0:00 · 14 steps earlier');
     expect(toOutcomeMessage({ ...gain, isSupplyChecked: false }, CATALOG)).toBe('Done 6:42 → 5:58 · -0:44 · supply not checked');
-    expect(toOutcomeMessage({ kind: 'no-gain', doneBefore: 402, isSupplyChecked: true }, CATALOG)).toBe('Done 6:42 · no gain');
-    expect(toOutcomeMessage({ kind: 'failed', doneBefore: 402, isSupplyChecked: true }, CATALOG)).toBe('Optimize failed. Build unchanged.');
+    expect(toOutcomeMessage({ kind: 'no-gain', mode: 'optimize', doneBefore: 402, isSupplyChecked: true }, CATALOG)).toBe('Done 6:42 · no gain');
+    expect(toOutcomeMessage({ kind: 'failed', mode: 'optimize', doneBefore: 402, isSupplyChecked: true }, CATALOG)).toBe('Optimize failed. Build unchanged.');
   });
 
   it('should give the uids the optimized build added', () => {
