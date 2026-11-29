@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { toTooltipPosition } from './optimize-button-tooltip.helpers.ts';
+import { toTooltipPosition } from './control-tooltip.helpers.ts';
 
-describe('Optimize button tooltip (US-010)', () => {
-  it('should sit under the button, its right edge on the right edge of the button', () => {
+describe('Control tooltip (US-010)', () => {
+  it('should sit under the control, its right edge on the right edge of the control', () => {
     expect(toTooltipPosition({ right: 1200, bottom: 100 })).toEqual({ left: 1200, top: 106, maxWidth: 288 });
   });
 

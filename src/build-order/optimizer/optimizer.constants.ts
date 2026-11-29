@@ -37,13 +37,24 @@ export const MAX_ORDER_FIXES = 10;
 export const DOTS_CYCLE_MS = 900;
 export const ANNOUNCE_MS = 2000;
 
+// Before / After card (US-010, lot 7): rows at most; a mouse leaving the i or the card has this long to reach the other.
+export const MAX_BEFORE_AFTER_ROWS = 8;
+export const BEFORE_AFTER_HOVER_MS = 150;
+
 export const OPTIMIZER_TEXTS = {
   button: 'Optimize',
-  buttonTooltip:
-    'Runs a genetic algorithm that tries many variants of your build to cut the waiting time between steps. Your steps keep their order. It starts them earlier, moves harvesters and supply buildings, and adds units where a producer sits idle. Undo brings your build back.',
+  // Tooltips: one paragraph per entry.
+  buttonTooltip: [
+    'Runs a genetic algorithm that tries many variants of your build to cut the waiting time between steps.',
+    'Your steps keep their order. It starts them earlier, moves harvesters and supply buildings, and adds units where a producer sits idle.',
+    'Undo brings your build back.',
+  ],
   rework: 'Rework',
-  reworkTooltip:
-    'Runs a genetic algorithm that tries many variants of your build, and this one may change your build order. Steps can swap places, harvesters and supply buildings are added where they help, and an extra production building can be removed when the economy cannot keep it busy. Talents and Misc steps never move. Undo brings your build back.',
+  reworkTooltip: [
+    'Runs a genetic algorithm that tries many variants of your build, and this one may change your build order.',
+    'Steps can swap places, harvesters and supply buildings are added where they help, and an extra production building can be removed when the economy cannot keep it busy. Talents and Misc steps never move.',
+    'Undo brings your build back.',
+  ],
   empty: 'Empty build.',
   errors: 'Steps in error.',
   nothingToMove: 'No step to optimize.',
@@ -63,5 +74,22 @@ export const OPTIMIZER_TEXTS = {
   failed: 'Optimize failed. Build unchanged.',
   reworkFailed: 'Rework failed. Build unchanged.',
   requires: 'Add requirements',
-  requiresTooltip: 'Add the missing buildings and researches first.',
+  requiresTooltip: [
+    'Adding a step also adds everything it needs first.',
+    'Missing buildings and researches come before it, along with the Flux harvesters, merge inputs and supply buildings it needs to start.',
+  ],
+  // Before / After card (US-010, lot 7).
+  beforeAfter: 'Before / After',
+  before: 'Before',
+  after: 'After',
+  doneRow: 'Done',
+  rank: '{name} #{rank}',
+  first: '1st {name}',
+  countAt: '{name} at {markers}',
+  movedCount: '{count} moved',
+  removedCount: '{count} removed',
+  addedCount: '{count} added',
+  missing: '-',
+  undo: 'Undo',
+  close: 'Close',
 } as const;

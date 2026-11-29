@@ -32,4 +32,4 @@ export const toTechDepths = (context: SimulationContext) =>
 const UNIT_CATEGORIES = new Set<EntityCategory>(['unit', 'mercenary-unit', 'merge', 'hero']);
 
 // A unit made only by the building of its name is that building, with the supply of the unit (Terror Tank, Strider).
-const isUnitLike = (entity: BuildEntity) => UNIT_CATEGORIES.has(entity.category) || (entity.kind === 'building' && entity.supply > 0);
+export const isUnitLike = (entity: BuildEntity) => UNIT_CATEGORIES.has(entity.category) || (entity.kind === 'building' && entity.supply > 0);

@@ -220,5 +220,5 @@ const toAddedCounts = (original: Build, optimized: Build) => {
   return [...added.entries()].map(([entityId, count]) => ({ entityId, count })).sort((a, b) => b.count - a.count);
 };
 
-const fill = (template: string, values: Record<string, string | number>) =>
+export const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match));
