@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 interface HeaderButtonProps {
   // icon: one glyph (Undo, Redo); text: a word (Reset).
@@ -10,12 +10,15 @@ interface HeaderButtonProps {
   label?: string;
   // Tooltip alone, the text staying the name (why Copy as BO is off).
   tooltip?: string;
+  // To give the focus back (Optimize, US-010).
+  ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
 }
 
 // Undo, Redo, Reset and Copy as BO: off when there is nothing to do.
-export const HeaderButton = ({ size, isDisabled, onClick, label, tooltip, children }: HeaderButtonProps) => (
+export const HeaderButton = ({ size, isDisabled, onClick, label, tooltip, ref, children }: HeaderButtonProps) => (
   <button
+    ref={ref}
     type="button"
     disabled={isDisabled}
     title={tooltip ?? label}

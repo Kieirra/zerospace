@@ -1,5 +1,10 @@
 import { toCatalogMap } from '../build-order.helpers.ts';
-import { getHeroPool, getStartingBuildingId } from '../catalog/catalog.helpers.ts';
+import {
+  getHeroPool,
+  getStartingBuildingId,
+  withMercenaryBuildingRequires,
+  withMercenaryRecruitRequires,
+} from '../catalog/catalog.helpers.ts';
 import { withFactionValues } from '../catalog/catalog.misc.ts';
 import { resolveGameValues } from '../game-data/game-data.helpers.ts';
 import { resolveRules } from '../rules/rules.helpers.ts';
@@ -25,12 +30,22 @@ export const createSimulationContext = (
   mercenaryCatalog: SideCatalog | null,
 ): SimulationContext => {
   const rules = resolveRules(build.factionId);
+  const values = resolveGameValues(build.factionId, build.mercenaryId);
   return {
-    catalog: toCatalogMap(withFactionValues([...factionCatalog.entities, ...(mercenaryCatalog?.entities ?? [])], factionCatalog.entities)),
+    catalog: toCatalogMap(
+      withMercenaryRecruitRequires(
+        withMercenaryBuildingRequires(
+          withFactionValues([...factionCatalog.entities, ...(mercenaryCatalog?.entities ?? [])], factionCatalog.entities),
+          build.factionId,
+        ),
+        build.factionId,
+      ),
+    ),
     factionEntities: factionCatalog.entities,
     startingBuildingId: getStartingBuildingId(factionCatalog.entities),
     rules,
-    values: resolveGameValues(build.factionId, build.mercenaryId),
+    values,
+    isSupplyChecked: isSupplyChecked(values, factionCatalog.entities),
     heroPoolIds: getHeroPool(factionCatalog.side, mercenaryCatalog?.side ?? null, rules).map(({ heroId }) => heroId),
   };
 };
@@ -46,11 +61,7 @@ export const simulateBuild = (build: Build, context: SimulationContext, options?
   const horizon = toTicks(HORIZON_SECONDS);
   for (let tick = 0; tick <= horizon; tick += 1) {
     state.tick = tick;
-    finishOrders(state);
-    spawnSetupHero(state);
-    rechargeStacks(state);
-    applyDueEffects(state, context);
-    releaseAndStartOrders(state, context);
+    runTick(state, context);
     if (tick % TICK_PER_SECOND === 0) samples.push(toSample(state, context));
     if (isOver(state, options?.minSampledSeconds ?? MIN_SAMPLED_SECONDS) || tick === horizon) break;
     recordWaits(state);
@@ -62,6 +73,16 @@ export const simulateBuild = (build: Build, context: SimulationContext, options?
     globalDiagnostics: getGlobalDiagnostics(build, plans, context, state),
     heroes: { setup: heroSlots.setup },
   });
+};
+
+// Phases of one tick, shared with the optimizer (`simulateForScore`): ends (setup hero, stack recharge), talents and
+// events due, then releases and starts.
+export const runTick = (state: SimulationState, context: SimulationContext) => {
+  finishOrders(state);
+  spawnSetupHero(state);
+  rechargeStacks(state);
+  applyDueEffects(state, context);
+  releaseAndStartOrders(state, context);
 };
 
 // Every order done, no talent or event still to come, and samples taken up to the whole second after the last end, the

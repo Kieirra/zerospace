@@ -70,7 +70,7 @@ export const isSupplyChecked = (values: ResolvedGameValues, factionEntities: Bui
 // The starting base supply is the starting supply itself.
 export const getSupplyCap = (instances: InstanceState[], context: SimulationContext) => {
   const startingSupply = context.values.startingSupply.value;
-  if (startingSupply === null || !isSupplyChecked(context.values, context.factionEntities)) return null;
+  if (startingSupply === null || !context.isSupplyChecked) return null;
   const provided = instances
     .filter((instance) => instance.isComplete && !instance.isStarting)
     .reduce((total, instance) => total + (context.catalog.get(instance.originalEntityId)?.supplyProvided ?? 0), 0);

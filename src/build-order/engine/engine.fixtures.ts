@@ -4,6 +4,7 @@ import { BASE_RULES } from '../rules/rules.data.ts';
 import type { Build, BuildEntity, MiscEffect, QueuedStep, TimedStep } from '../build-order.types.ts';
 import type { ResolvedGameValues, ResolvedValue } from '../game-data/game-data.helpers.ts';
 import type { GameRules, Reservation, StartRank } from '../rules/rules.data.ts';
+import { isSupplyChecked } from './engine.economy.ts';
 import { simulateBuild } from './engine.ts';
 import type { SimulationContext, SimulationResult } from './engine.types.ts';
 
@@ -140,12 +141,14 @@ export const context = (
   options: { entities?: BuildEntity[]; values?: ResolvedGameValues; rules?: GameRules; heroPoolIds?: string[] } = {},
 ): SimulationContext => {
   const entities = options.entities ?? ENTITIES;
+  const resolved = options.values ?? values();
   return {
     catalog: toCatalogMap(entities),
     factionEntities: entities,
     startingBuildingId: BASE.id,
     rules: options.rules ?? rules(),
-    values: options.values ?? values(),
+    values: resolved,
+    isSupplyChecked: isSupplyChecked(resolved, entities),
     heroPoolIds: options.heroPoolIds ?? [],
   };
 };

@@ -9,6 +9,8 @@ import { useHighlight } from '../../hooks/use-highlight.ts';
 import { encodeBuild } from '../../link/link.codec.ts';
 import { toAbsoluteUrl, toEditUrl } from '../../link/link.helpers.ts';
 import { NoticeBanner } from '../../notice-banner/notice-banner.tsx';
+import { useOptimizer } from '../../optimizer/hooks/use-optimizer.ts';
+import { toAddedUids, toOutcomeMessage } from '../../optimizer/hooks/use-optimizer.helpers.ts';
 import { toRemovedText } from '../build-editor.helpers.ts';
 import { editorReducer } from '../build-editor.reducer.ts';
 import { EditorPalette } from '../editor-palette/editor-palette.tsx';
@@ -26,6 +28,7 @@ import type { Dispatch } from 'react';
 import type { Build, Side, SideCatalog } from '../../build-order.types.ts';
 import type { ConfirmRequest } from '../../confirm-dialog/hooks/use-confirm.ts';
 import type { HistoryButtonsProps } from '../../editor-header/history-buttons/history-buttons.tsx';
+import type { OptimizeOutcome } from '../../optimizer/optimizer.types.ts';
 import type { HistoryAction } from '../build-editor.history.ts';
 import type { EditorState } from '../build-editor.reducer.ts';
 
@@ -85,6 +88,22 @@ export const EditorWorkspace = ({ state, sides, faction, mercenary, notices, dis
     onRemove: removeSteps,
     onDuplicate: clipboard.duplicate,
   });
+  // Optimize (US-010): the build replaced in one undo entry, the added steps selected; else a message.
+  const applyOutcome = (outcome: OptimizeOutcome) => {
+    const message = toOutcomeMessage(outcome, catalog);
+    if (outcome.kind !== 'gain' || !outcome.build) {
+      showMessage(message);
+      return;
+    }
+    // The title and author typed meanwhile stay: only the steps come from the search.
+    const optimized = { ...build, timed: outcome.build.timed, queued: outcome.build.queued };
+    const addedUids = toAddedUids(build, optimized);
+    dispatch({ type: 'replace-build', build: optimized, addedUids });
+    toasts.undoToast.show(message);
+    selection.selectMany(addedUids);
+  };
+  const optimizer = useOptimizer({ build: simulated, context, faction, mercenary, onOutcome: applyOutcome });
+  const isOptimizing = optimizer.status === 'running';
   const hasSelection = selectedUids.length > 0;
   const { paste } = clipboard;
   useEditorShortcuts({
@@ -97,47 +116,52 @@ export const EditorWorkspace = ({ state, sides, faction, mercenary, notices, dis
 
   return (
     <div className="flex flex-col gap-4" style={WIDE_LAYOUT_STYLE}>
-      <EditorHeader
-        build={build}
-        sides={sides}
-        catalog={catalog}
-        history={history}
-        share={{
-          getUrl: () => toAbsoluteUrl(toEditUrl(encodeBuild(build)), window.location.origin),
-          onCopied: () => showMessage(SHARE_TEXTS.copied),
-          onFailed: () => showMessage(SHARE_TEXTS.failed),
-        }}
-        copyBo={{
-          getText: () => printBoPlan(toBoPlan(build, result, { faction, mercenary }), { faction, mercenary }),
-          onCopied: () => showMessage(COPY_BO_TEXTS.copied),
-          onFailed: () => showMessage(COPY_BO_TEXTS.failed),
-        }}
-        onFaction={actions.changeFaction}
-        onMercenary={actions.changeMercenary}
-        onHero={(heroId) => dispatch({ type: 'set-hero', heroId })}
-        onTitle={(title) => dispatch({ type: 'set-title', title })}
-        onAuthor={(author) => dispatch({ type: 'set-author', author })}
-        onAuthorDone={() => dispatch({ type: 'end-edit' })}
-        onReset={() => {
-          dispatch({ type: 'reset' });
-          toasts.undoToast.show(RESET_TEXT);
-        }}
-      />
+      <div inert={isOptimizing} className="contents">
+        <EditorHeader
+          build={build}
+          sides={sides}
+          catalog={catalog}
+          history={history}
+          share={{
+            getUrl: () => toAbsoluteUrl(toEditUrl(encodeBuild(build)), window.location.origin),
+            onCopied: () => showMessage(SHARE_TEXTS.copied),
+            onFailed: () => showMessage(SHARE_TEXTS.failed),
+          }}
+          copyBo={{
+            getText: () => printBoPlan(toBoPlan(build, result, { faction, mercenary }), { faction, mercenary }),
+            onCopied: () => showMessage(COPY_BO_TEXTS.copied),
+            onFailed: () => showMessage(COPY_BO_TEXTS.failed),
+          }}
+          onFaction={actions.changeFaction}
+          onMercenary={actions.changeMercenary}
+          onHero={(heroId) => dispatch({ type: 'set-hero', heroId })}
+          onTitle={(title) => dispatch({ type: 'set-title', title })}
+          onAuthor={(author) => dispatch({ type: 'set-author', author })}
+          onAuthorDone={() => dispatch({ type: 'end-edit' })}
+          onReset={() => {
+            dispatch({ type: 'reset' });
+            toasts.undoToast.show(RESET_TEXT);
+          }}
+        />
+      </div>
       {notices.map((text) => (
         <NoticeBanner key={text} text={text} />
       ))}
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3.5">
-        <PaletteFold>
-          {(foldButton) => (
-            <EditorPalette
-              build={simulated}
-              selectedStepUid={selectedUids.length === 1 ? selectedUids[0] : null}
-              context={context}
-              headerAction={foldButton}
-              dispatch={dispatch}
-            />
-          )}
-        </PaletteFold>
+        <div inert={isOptimizing} className="contents">
+          <PaletteFold>
+            {(foldButton) => (
+              <EditorPalette
+                build={simulated}
+                selectedStepUid={selectedUids.length === 1 ? selectedUids[0] : null}
+                context={context}
+                headerAction={foldButton}
+                dispatch={dispatch}
+                onChainAdded={selection.selectMany}
+              />
+            )}
+          </PaletteFold>
+        </div>
         <EditorTimeline
           result={result}
           build={simulated}
@@ -145,6 +169,7 @@ export const EditorWorkspace = ({ state, sides, faction, mercenary, notices, dis
           highlightedStepUid={highlightedStepUid}
           onHighlight={highlight}
           editing={editing}
+          optimizer={optimizer}
         />
       </div>
       {selection.panelUid !== null && (

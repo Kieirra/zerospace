@@ -100,6 +100,80 @@ export const RESEARCH_LOCATIONS: Record<string, string> = {
   'grell/upgrade/hemal-vents': 'grell/building/synapse-canopy',
 };
 
+// Faction id → buildings one of which a mercenary building requires. Every RI_MercBuilding_* of the game files has
+// RequiredBuildingsTags Building.Supply (Steam build 26864440): the buildings of the faction tagged Building.Supply. The
+// extraction matches the tags inside a side only, so `data/wiki/` gives a mercenary building no requirement.
+export const MERCENARY_BUILDING_REQUIRES: Record<string, string[]> = {
+  protectorate: ['protectorate/building/supply-platform', 'protectorate/building/sensor-platform', 'protectorate/building/turret-platform'],
+  grell: ['grell/building/nourishing-pod'],
+  'the-legion': ['the-legion/building/idal-conduit'],
+  'the-xol': ['the-xol/building/power-core'],
+};
+
+export type MercenaryTier = 1 | 2 | 3;
+
+// Mercenary unit id → tier. Each RI of a recruit has RequiredBuildingsTags Research.Requirements.MercUnlock<tier> (Steam
+// build 26864440); the Valkaru Beast has none. The extraction does not carry the tag, so `data/wiki/` gives a recruit
+// no requirement.
+export const MERCENARY_UNIT_TIERS: Record<string, MercenaryTier> = {
+  'arandi/unit/arandi-asterion': 1,
+  'arandi/unit/arandi-phoenix-guard': 1,
+  'arandi/unit/arandi-ethermancer': 2,
+  'arandi/unit/arandi-judgement': 2,
+  'arandi/unit/arandi-chronowarper': 3,
+  'chakru-kingdom/unit/chakru-chaski': 1,
+  'chakru-kingdom/unit/chakru-clakjaw': 1,
+  'chakru-kingdom/unit/chakru-ghost-crab': 1,
+  'chakru-kingdom/unit/chakru-pako': 1,
+  'chakru-kingdom/unit/chakru-saqchi': 2,
+  'chakru-kingdom/unit/chakru-hatun': 3,
+  'endari/unit/endari-needler': 1,
+  'endari/unit/endari-shade': 1,
+  'endari/unit/endari-shadow-leech': 1,
+  'endari/unit/endari-wyrm': 2,
+  'endari/unit/endari-devourer': 3,
+  'free-corsairs/unit/corsair-deadeye': 1,
+  'free-corsairs/unit/corsair-raider': 1,
+  'free-corsairs/unit/corsair-rover': 1,
+  'free-corsairs/unit/corsair-hovercraft': 2,
+  'free-corsairs/unit/corsair-flamer': 3,
+  'marran/unit/marran-pulse-skimmer': 1,
+  'marran/unit/marran-sharpshooter': 1,
+  'marran/unit/marran-badger': 2,
+  'marran/unit/marran-heavy-trooper': 2,
+  'marran/unit/marran-halo-tank': 3,
+  'valkaru/unit/valkaru-hound': 1,
+  'valkaru/unit/valkaru-shock-trooper': 1,
+  'valkaru/unit/valkaru-mortar-brute': 2,
+  'valkaru/unit/valkaru-tow-bot': 2,
+  'valkaru/unit/valkaru-flame-walker': 3,
+};
+
+// Faction id → tier → buildings one of which a recruit of that tier requires: the buildings of the faction whose
+// GameplayTags hold Research.Requirements.MercUnlock<tier> (Steam build 26864440). No transformed building carries one.
+export const MERCENARY_TIER_BUILDINGS: Record<string, Record<MercenaryTier, string[]>> = {
+  protectorate: {
+    1: ['protectorate/building/barracks'],
+    2: ['protectorate/building/assembly-plant', 'protectorate/building/skydock'],
+    3: ['protectorate/building/war-foundry'],
+  },
+  grell: {
+    1: ['grell/building/broodwomb'],
+    2: ['grell/building/incubator'],
+    3: ['grell/building/elderwomb'],
+  },
+  'the-legion': {
+    1: ['the-legion/building/barracks', 'the-legion/building/bestiary'],
+    2: ['the-legion/building/citadel'],
+    3: ['the-legion/building/terror-tower'],
+  },
+  'the-xol': {
+    1: ['the-xol/building/gyroforge', 'the-xol/building/spectral-foundry', 'the-xol/building/xyther-assembler'],
+    2: ['the-xol/building/molten-core'],
+    3: ['the-xol/building/world-forge'],
+  },
+};
+
 // Dual heroes, confirmed by Mazar.
 export const HERO_OVERRIDES: Record<string, HeroOverride> = {
   'the-legion/hero/kraegar': { displayName: "Kraegar + Krag'vorn" },

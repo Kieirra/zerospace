@@ -67,7 +67,8 @@ describe('Palette: Misc tab (US-008)', () => {
   });
 
   it('should allow 3 Outposts when Entrenched Hideouts is in the build', () => {
-    const outposts = (count: number): [string, number][] => Array<[string, number]>(count).fill([OUTPOST, 10]);
+    // The Idal Conduit: the supply building an Outpost requires.
+    const outposts = (count: number): [string, number][] => [['the-legion/building/idal-conduit', 0], ...Array<[string, number]>(count).fill([OUTPOST, 10])];
     const outpostReason = (build: Build) => {
       const { tabs } = miscTabOf(build);
       return tabs.flatMap(({ tiles }) => tiles).find(({ entity }) => entity.id === OUTPOST)?.disabledReason;

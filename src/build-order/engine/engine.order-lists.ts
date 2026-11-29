@@ -33,3 +33,6 @@ export const areAllOrdersDone = (state: SimulationState) =>
   state.queuedOrders.length === 0 &&
   state.pending.length === 0 &&
   state.running.length === 0;
+
+// Optimizer chain (US-010): an order whose previous gene has not started yet is not released.
+export const isChainHeld = ({ after }: OrderState) => after !== undefined && after.startTick === undefined;

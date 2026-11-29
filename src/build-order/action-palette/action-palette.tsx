@@ -5,6 +5,7 @@ import { useWindowFitHeight } from '../hooks/use-window-fit-height.ts';
 import { filterTiles, toDefaultTabId, toPaletteTabs } from './action-palette.helpers.ts';
 import { usePaletteHotkeys } from './hooks/use-palette-hotkeys.ts';
 import { PaletteGrid } from './palette-grid/palette-grid.tsx';
+import { RequiresToggle } from './requires-toggle/requires-toggle.tsx';
 import type { ReactNode } from 'react';
 import type { Build, BuildEntity } from '../build-order.types.ts';
 import type { PaletteContext, PaletteTabId } from './action-palette.helpers.ts';
@@ -16,6 +17,9 @@ interface ActionPaletteProps {
   selectedStepUid?: string | null;
   // Top right of the header, beside the title.
   headerAction?: ReactNode;
+  // Requires box (US-010): a card also adds what it is missing.
+  isAutoRequires: boolean;
+  onAutoRequiresChange: (isAutoRequires: boolean) => void;
   onAdd: (entity: BuildEntity) => void;
 }
 
@@ -27,14 +31,22 @@ const MIN_HEIGHT_PX = 240;
 // 'Add step': Find across every tab, or the tiles of the active tab (kept for the page) and its hotkeys.
 // Only the tiles scroll (Kieirra 2026-11-19), title, Find and tabs stay on top, the page never scrolls with them. Gutter
 // kept so the tiles never shift when a long tab brings the scrollbar, set in the right padding; thin thumb.
-export const ActionPalette = ({ build, context, selectedStepUid = null, headerAction, onAdd }: ActionPaletteProps) => {
+export const ActionPalette = ({
+  build,
+  context,
+  selectedStepUid = null,
+  headerAction,
+  isAutoRequires,
+  onAutoRequiresChange,
+  onAdd,
+}: ActionPaletteProps) => {
   const [activeTabId, setActiveTabId] = useState<PaletteTabId>(() => toDefaultTabId(build));
   const [query, setQuery] = useState('');
   const findRef = useRef<HTMLInputElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const maxHeight = useWindowFitHeight(sectionRef, BOTTOM_CHROME_PX, MIN_HEIGHT_PX);
   const baseId = useId();
-  const tabs = toPaletteTabs(build, context, selectedStepUid);
+  const tabs = toPaletteTabs(build, context, selectedStepUid, isAutoRequires);
   const activeTab = tabs.find(({ id }) => id === activeTabId) ?? tabs[0];
   const results = query.trim() === '' ? null : filterTiles(tabs, query);
   usePaletteHotkeys(activeTab?.tiles ?? [], onAdd, findRef);
@@ -51,11 +63,14 @@ export const ActionPalette = ({ build, context, selectedStepUid = null, headerAc
       className="flex flex-col gap-2.5 self-start overflow-hidden border border-line bg-panel p-3"
       style={{ maxHeight: maxHeight ?? undefined }}
     >
-      <div className="flex shrink-0 items-baseline justify-between">
+      <div className="flex shrink-0 items-center justify-between">
         <h2 id={`${baseId}-title`} className="label-caps text-xs">
           Add step
         </h2>
-        {headerAction}
+        <div className="flex items-center gap-2">
+          <RequiresToggle isChecked={isAutoRequires} onChange={onAutoRequiresChange} />
+          {headerAction}
+        </div>
       </div>
       <input
         ref={findRef}
