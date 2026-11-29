@@ -1,11 +1,13 @@
-import { memo } from 'react';
+import { memo, useRef } from 'react';
 import { NoticeBanner } from '../../notice-banner/notice-banner.tsx';
+import { BeforeAfter } from '../../optimizer/before-after/before-after.tsx';
 import { OptimizeButton } from '../../optimizer/optimize-button/optimize-button.tsx';
 import { OPTIMIZER_TEXTS } from '../../optimizer/optimizer.constants.ts';
 import { OptimizingOverlay } from '../../optimizer/optimizing-overlay/optimizing-overlay.tsx';
 import { FullTimeline } from '../../timeline/full-timeline/full-timeline.tsx';
 import { TimelineEditingContext } from '../../timeline/timeline-editing.ts';
 import { toGlobalErrorTexts } from './editor-timeline.helpers.ts';
+import type { ShownBeforeAfter } from '../../optimizer/before-after/hooks/use-before-after.ts';
 import type { OptimizerControls } from '../../optimizer/hooks/use-optimizer.ts';
 import type { TimelineEditing } from '../../timeline/timeline-editing.ts';
 import type { TimelineViewProps } from '../../timeline/timeline.types.ts';
@@ -13,21 +15,28 @@ import type { TimelineViewProps } from '../../timeline/timeline.types.ts';
 interface EditorTimelineProps extends TimelineViewProps {
   editing: TimelineEditing;
   optimizer: OptimizerControls;
+  // The last run that changed the build, while that build stays.
+  beforeAfter: Pick<ShownBeforeAfter, 'id' | 'comparison'> | null;
+  onUndo: () => void;
 }
 
-// The editor's main area: Rework and Optimize at the top right, the errors of no step, then the live timeline, blurred
+// The editor's main area: Before / After, Rework and Optimize at the top right, the errors of no step, then the live timeline, blurred
 // while they search; a click on a mark selects its step, dragging it changes its time. Memoized: the hover-free renders (title, author) skip the heaviest
 // part of the page.
-export const EditorTimeline = memo(({ editing, optimizer, ...props }: EditorTimelineProps) => {
+export const EditorTimeline = memo(({ editing, optimizer, beforeAfter, onUndo, ...props }: EditorTimelineProps) => {
   const errors = toGlobalErrorTexts(props.result);
   const isOptimizing = optimizer.status === 'running';
+  const buttonsRef = useRef<HTMLDivElement>(null);
   return (
     <section aria-labelledby="live-timeline-title" aria-busy={isOptimizing} className="min-w-0 border border-line bg-panel p-3">
       <div className="mb-2.5 flex items-baseline justify-between">
         <h2 id="live-timeline-title" className="label-caps text-xs">
           Timeline · live
         </h2>
-        <div className="flex gap-2">
+        <div ref={buttonsRef} className="flex gap-2">
+          {beforeAfter && !isOptimizing && (
+            <BeforeAfter key={beforeAfter.id} comparison={beforeAfter.comparison} anchorRef={buttonsRef} onUndo={onUndo} />
+          )}
           <OptimizeButton
             label={OPTIMIZER_TEXTS.rework}
             tooltip={OPTIMIZER_TEXTS.reworkTooltip}

@@ -242,6 +242,9 @@ A Replicate copy is the queued tuple of its target with the producer `-2` (`[ref
 - The **Add requirements** box, at the top of Add step, left of ◂ (off by default, kept by the browser:
   `theorycraft.autoRequires.v1`): a card whose producer, requirements or research location are missing in the build
   adds them first, in their order, then itself, in one undo; the steps added are selected (US-010).
+- Its tooltip is the one of Optimize (`control-tooltip/`, no native `title`), under the box, right edges aligned, at
+  once on hover and keyboard focus, gone on leave, blur and Escape; the box's `aria-describedby` points to it while it
+  shows (`OPTIMIZER_TEXTS.requiresTooltip`, two paragraphs).
 - The buildings, researches and transformations go at the latest click of the build, the engine starts each one once
   its requirements are ready; the units go in Auto. Where one building of a list is enough (a requirement of a
   building, the tier of a recruit), the cheapest (Hexite + Flux) comes, the first on a tie, and none when the build has
@@ -303,18 +306,18 @@ undo (US-010). No setting, no preview.
   parent or the other, 1 to 3 mutations a child (swap two of them, shift one 1 to 5 places, add a harvester, a unit or
   a supply building, remove an added step). The Legion opening of the tests stops after about 2 s with 4 workers.
 - The builds of the workers are simulated again on the page by `simulateBuild`: the best one applies only when it
-  scores higher than the original. Toast: `Done 3:16 → 3:12 · -0:04 · +3 Exalted` with Undo, `Done 6:42 · 0:00 · 14 steps
-  earlier` when the Done stays, `Done 6:42 · no gain` without Undo, ` · supply not checked` at the end for a faction
-  whose supply is not checked, `Optimize failed. Build unchanged.` when a worker fails.
+  scores higher than the original, and the Before / After card opens, Undo in it. Toast without Undo otherwise:
+  `Done 6:42 · no gain`, `Optimize failed. Build unchanged.` when a worker fails.
 - While it searches, the timeline is blurred under `Optimizing… n %` and **Stop** (or Escape): the best build found so
   far applies if it gains. The header, Add step and the shortcuts wait; the overlay stays 1.5 s at least. A build
   changed meanwhile (another address) cancels the search.
 - Off on an empty build (`Empty build.`), with a step in error (`Steps in error.`), with only steps that never move
   (`No step to optimize.`) or without Web Workers (`Not supported by this browser.`).
-- Tooltip (`optimize-button-tooltip/`), at once on hover and keyboard focus, gone on leave, blur and Escape, never
-  during a search: the name, a few sentences on what it does that need no other tooltip (`OPTIMIZER_TEXTS.buttonTooltip`),
-  then the reason it is off in orange. Under the button, right edges aligned, narrower rather than closer than 8 px to
-  the left of the screen; the button's `aria-describedby` points to it while it shows. No native `title`.
+- Tooltip (`control-tooltip/`, shared with Add requirements), at once on hover and keyboard focus, gone on leave, blur
+  and Escape, never during a search: the name, a few short paragraphs on what it does that need no other tooltip
+  (`OPTIMIZER_TEXTS.buttonTooltip`, one paragraph per entry), then the reason it is off in orange. Under the button,
+  right edges aligned, narrower rather than closer than 8 px to the left of the screen; the button's
+  `aria-describedby` points to it while it shows. No native `title`.
 - Limits: the weights, the budget and the added steps are provisional (`optimizer/optimizer.constants.ts`).
 
 ## Rework
@@ -338,16 +341,36 @@ back (US-010, lot 6).
 - The builds of the workers are simulated again on the page: a step of the build may only be missing when it was
   removable and another copy of it stays. The added and moved steps are selected. Moved: the fewest steps of the
   build to move from its start order to the new one, the n-th copy of an entity against the n-th one.
-- Toast: `Done 6:42 → 6:20 · -0:22 · 3 moved · 1 removed` with Undo, a segment at 0 left out (`Done 6:42 · 1 removed`
-  when the Done stays), `Done 6:42 · 0:00 · 14 steps earlier` when only steps came earlier, `Done 6:42 · no gain`
-  without Undo, ` · supply not checked` at the end as with Optimize, `Rework failed. Build unchanged.` when a worker
-  fails.
+- Applied: the Before / After card, as with Optimize. Toast without Undo otherwise: `Done 6:42 · no gain`,
+  `Rework failed. Build unchanged.` when a worker fails.
 - Same overlay under `Reworking… n %`, Stop, Escape, minimum duration and reasons to be off as Optimize; both buttons
   are off while either searches. Same tooltip as Optimize, its text understood alone
   (`OPTIMIZER_TEXTS.reworkTooltip`).
 - Measured (vitest, Node, 4 islands one generation each in turn, time of the longest one): Legion opening 3.1 s, score
   14316 → 20935 (Optimize 20771), 7 moved; expand 6.0 s, 63267 → 93402 (Optimize 91215), 12 moved; two heroes then an
   expand 4.6 s, 48002 → 82685 (Optimize 81147), 11 moved.
+
+## Before / After
+
+A card compares the build before an Optimize or a Rework that changed it with the build applied (US-010, lot 7,
+`optimizer/before-after/`). It opens by itself at the end of the run, under the buttons, right edges aligned.
+
+- Header: the button run, then `12 moved · 1 removed · 2 added`, a count at 0 left out.
+- Rows, by priority: `Done`; each base (`Garrison Tower`, then `Garrison Tower #2`); each hero; the first of each unit
+  type (`1st Exalted`), deepest tech first; the units ready at 1/3 and 2/3 of the original Done, to the minute
+  (`Exalted at 4:00 / 8:00`), for the unit with the most ready at the end of the original build and for the harvesters;
+  the first of each tech building (one another entity requires), bases, supply buildings and harvesters aside.
+- The n-th ready order of an entity faces the n-th one of the other build, never by uid: Rework moves and removes steps.
+  Both builds are simulated on the page by `simulateBuild`.
+- Only the rows that change (1 s or 1 unit), 8 at most: past 8, the rows that get worse are kept first, then the ones
+  that get better, in their priority order. `-` when a side has no such order. ▲ better (earlier, more units) in green,
+  ▼ worse in orange; counts summed, a tie read on the last marker.
+- **Undo** in the card replaces the toast with Undo. ✕, Escape or a press outside closes it (a press on a mark of the
+  timeline keeps it).
+- The **i** left of Rework (`aria-label="Before / After"`) opens or closes it (`aria-expanded`, `aria-controls`);
+  hovering the i shows it while the mouse stays on the i or the card. A thin circled i of 15 px, no button frame, no
+  native `title`: muted, in the accent colour on hover, keyboard focus and while the card shows. Both go with any change of the build, Undo, and
+  any new run; neither shows during a run.
 
 ## Data and values
 

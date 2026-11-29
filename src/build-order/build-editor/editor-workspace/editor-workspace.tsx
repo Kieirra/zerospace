@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { toBoPlan } from '../../bo-plan/bo-plan.export.ts';
 import { printBoPlan } from '../../bo-plan/bo-plan.print.ts';
 import { COPY_BO_TEXTS } from '../../editor-header/copy-bo-button/copy-bo-button.constants.ts';
@@ -9,6 +9,8 @@ import { useHighlight } from '../../hooks/use-highlight.ts';
 import { encodeBuild } from '../../link/link.codec.ts';
 import { toAbsoluteUrl, toEditUrl } from '../../link/link.helpers.ts';
 import { NoticeBanner } from '../../notice-banner/notice-banner.tsx';
+import { toBeforeAfter } from '../../optimizer/before-after/before-after.helpers.ts';
+import { useBeforeAfter } from '../../optimizer/before-after/hooks/use-before-after.ts';
 import { useOptimizer } from '../../optimizer/hooks/use-optimizer.ts';
 import { toAddedUids, toOutcomeMessage } from '../../optimizer/hooks/use-optimizer.helpers.ts';
 import { toRemovedText } from '../build-editor.helpers.ts';
@@ -88,20 +90,24 @@ export const EditorWorkspace = ({ state, sides, faction, mercenary, notices, dis
     onRemove: removeSteps,
     onDuplicate: clipboard.duplicate,
   });
-  // Optimize and Rework (US-010): the build replaced in one undo entry, the added and moved steps selected; else a message.
+  const beforeAfter = useBeforeAfter(simulated);
+  // Optimize and Rework (US-010): the build replaced in one undo entry, the added and moved steps selected, the Before /
+  // After card open (lot 7); else a message.
   const applyOutcome = (outcome: OptimizeOutcome) => {
-    const message = toOutcomeMessage(outcome, catalog);
     if (outcome.kind !== 'gain' || !outcome.build) {
-      showMessage(message);
+      beforeAfter.hide();
+      showMessage(toOutcomeMessage(outcome, catalog));
       return;
     }
     // The title and author typed meanwhile stay: only the steps come from the search.
     const optimized = { ...build, timed: outcome.build.timed, queued: outcome.build.queued };
     const addedUids = toAddedUids(build, optimized);
     dispatch({ type: 'replace-build', build: optimized, addedUids });
-    toasts.undoToast.show(message);
+    beforeAfter.show(toBeforeAfter(outcome, addedUids.length, { before: result, after: simulateBuild(optimized, context) }, context));
     selection.selectMany([...addedUids, ...(outcome.reworked?.movedUids ?? [])]);
   };
+  // Stable: the memoized timeline receives it.
+  const undo = useCallback(() => dispatch({ type: 'undo' }), [dispatch]);
   const optimizer = useOptimizer({ build: simulated, context, faction, mercenary, onOutcome: applyOutcome });
   const isOptimizing = optimizer.status === 'running';
   const hasSelection = selectedUids.length > 0;
@@ -170,6 +176,8 @@ export const EditorWorkspace = ({ state, sides, faction, mercenary, notices, dis
           onHighlight={highlight}
           editing={editing}
           optimizer={optimizer}
+          beforeAfter={beforeAfter.shown}
+          onUndo={undo}
         />
       </div>
       {selection.panelUid !== null && (
