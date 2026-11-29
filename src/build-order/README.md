@@ -311,7 +311,43 @@ undo (US-010). No setting, no preview.
   changed meanwhile (another address) cancels the search.
 - Off on an empty build (`Empty build.`), with a step in error (`Steps in error.`), with only steps that never move
   (`No step to optimize.`) or without Web Workers (`Not supported by this browser.`).
+- Tooltip (`optimize-button-tooltip/`), at once on hover and keyboard focus, gone on leave, blur and Escape, never
+  during a search: the name, a few sentences on what it does that need no other tooltip (`OPTIMIZER_TEXTS.buttonTooltip`),
+  then the reason it is off in orange. Under the button, right edges aligned, narrower rather than closer than 8 px to
+  the left of the screen; the button's `aria-describedby` points to it while it shows. No native `title`.
 - Limits: the weights, the budget and the added steps are provisional (`optimizer/optimizer.constants.ts`).
+
+## Rework
+
+**Rework**, just left of Optimize, may change the build itself: one click, the result applies, Undo brings the build
+back (US-010, lot 6).
+
+- What moves: every step of the build, in any order (a mercenary building may come ahead of the Barracks), each after
+  what it needs (producer, requirements, research location, merge inputs). The talents and events (Misc), the
+  Replicate copies and the steps of unknown duration keep their time, as with Optimize.
+- What it may add: the same steps as Optimize, 12 at most.
+- What it may remove: a copy of a producer building the build holds more than once (a third Bestiary the Flux cannot
+  keep busy), never the last copy, never a base, never a building a step is pinned on, never a building a
+  transformation of the build applies to (which copy it transforms is the engine's choice). Units, researches, heroes
+  and bases never leave.
+- Score, horizon, bases never later and budget: those of Optimize, without its order of the steps.
+- Never below Optimize: each worker first runs the search of Optimize from the same seed, until it stalls for 15
+  generations or half the time budget (`SEEDING_SHARE`); its best build is kept, and the search goes on from it and
+  from the original build with every step free. The best of the two applies. The generations of that first search
+  never stop the other workers.
+- The builds of the workers are simulated again on the page: a step of the build may only be missing when it was
+  removable and another copy of it stays. The added and moved steps are selected. Moved: the fewest steps of the
+  build to move from its start order to the new one, the n-th copy of an entity against the n-th one.
+- Toast: `Done 6:42 → 6:20 · -0:22 · 3 moved · 1 removed` with Undo, a segment at 0 left out (`Done 6:42 · 1 removed`
+  when the Done stays), `Done 6:42 · 0:00 · 14 steps earlier` when only steps came earlier, `Done 6:42 · no gain`
+  without Undo, ` · supply not checked` at the end as with Optimize, `Rework failed. Build unchanged.` when a worker
+  fails.
+- Same overlay under `Reworking… n %`, Stop, Escape, minimum duration and reasons to be off as Optimize; both buttons
+  are off while either searches. Same tooltip as Optimize, its text understood alone
+  (`OPTIMIZER_TEXTS.reworkTooltip`).
+- Measured (vitest, Node, 4 islands one generation each in turn, time of the longest one): Legion opening 3.1 s, score
+  14316 → 20935 (Optimize 20771), 7 moved; expand 6.0 s, 63267 → 93402 (Optimize 91215), 12 moved; two heroes then an
+  expand 4.6 s, 48002 → 82685 (Optimize 81147), 11 moved.
 
 ## Data and values
 

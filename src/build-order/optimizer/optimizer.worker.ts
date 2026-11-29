@@ -1,10 +1,10 @@
 import { createSimulationContext } from '../engine/engine.ts';
 import { SLICE_MS } from './optimizer.constants.ts';
-import { createIsland, evolve, isSearchOver, toBestBuild } from './optimizer.search.ts';
+import { createIsland, endSeedingAfter, evolve, isSearchOver, toBestBuild, toProgress } from './optimizer.search.ts';
 import type { OptimizerCommand, OptimizerMessage, OptimizerRequest } from './optimizer.types.ts';
 
-// Optimize worker (US-010), thin on purpose: the search lives in the pure modules. It runs `evolve` by slices of about
-// SLICE_MS, posts the progress after each one, and the best build once over or asked to stop.
+// Optimize and Rework worker (US-010), thin on purpose: the search lives in the pure modules. It runs `evolve` by slices
+// of about SLICE_MS, posts the progress after each one, and the best build once over or asked to stop.
 let isStopped = false;
 
 const post = (message: OptimizerMessage) => self.postMessage(message);
@@ -14,7 +14,7 @@ const fail = (error: unknown) => post({ type: 'failed', message: error instanceo
 const search = (request: OptimizerRequest) => {
   const startedAt = performance.now();
   const context = createSimulationContext(request.build, request.factionCatalog, request.mercenaryCatalog);
-  const island = createIsland({ build: request.build, context }, request.seed);
+  const island = createIsland({ build: request.build, context, mode: request.mode }, request.seed);
   const runSlice = () => {
     try {
       const sliceEnd = performance.now() + SLICE_MS;
@@ -23,6 +23,8 @@ const search = (request: OptimizerRequest) => {
         progress = evolve(island, 1);
       }
       const elapsedMs = performance.now() - startedAt;
+      endSeedingAfter(island, elapsedMs, request.maxSearchMs);
+      progress = toProgress(island);
       post({ type: 'progress', ...progress, elapsedMs });
       if (isStopped || isSearchOver(progress, elapsedMs, request.maxSearchMs)) post({ type: 'done', ...toBestBuild(island) });
       else setTimeout(runSlice, 0);

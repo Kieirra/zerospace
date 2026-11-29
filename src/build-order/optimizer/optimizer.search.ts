@@ -1,5 +1,12 @@
-import { ELITE_COUNT, MUTATIONS_PER_CHILD, NO_GAIN_GENERATIONS, POPULATION_SIZE, TOURNAMENT_SIZE } from './optimizer.constants.ts';
-import { evaluate, toFinishedBuild } from './optimizer.evaluate.ts';
+import {
+  ELITE_COUNT,
+  MUTATIONS_PER_CHILD,
+  NO_GAIN_GENERATIONS,
+  POPULATION_SIZE,
+  SEEDING_SHARE,
+  TOURNAMENT_SIZE,
+} from './optimizer.constants.ts';
+import { evaluate, scoreBuild, toFinishedBuild } from './optimizer.evaluate.ts';
 import { toGenomeKey } from './optimizer.genome.ts';
 import { crossover, mutate } from './optimizer.operators.ts';
 import { toProblem } from './optimizer.problem.ts';
@@ -9,7 +16,7 @@ import type { Build } from '../build-order.types.ts';
 import type { SimulationContext } from '../engine/engine.types.ts';
 import type { Problem } from './optimizer.problem.ts';
 import type { Random } from './optimizer.random.ts';
-import type { Gene } from './optimizer.types.ts';
+import type { Gene, OptimizerMode } from './optimizer.types.ts';
 
 interface Scored {
   genome: Gene[];
@@ -27,16 +34,22 @@ export interface Island {
   generation: number;
   // Generations since the best score last rose.
   noGain: number;
+  // Rework (US-010, lot 6): the island first searches as Optimize, then goes on from its best genome with this problem.
+  rework?: Problem;
+  // The best build of that first search and its score: Rework never gives less.
+  seeded?: { build: Build; score: number };
 }
 
 export interface IslandProgress {
   generation: number;
   noGain: number;
   bestScore: number;
+  // Rework still searching as Optimize: the generations without gain of the whole search wait.
+  isSeeding: boolean;
 }
 
-// The original build and mutants of it: the search never ends below the original order.
-export const createIsland = (input: { build: Build; context: SimulationContext }, seed: number): Island => {
+// The original build and mutants of it: the search never ends below the original order. Rework starts the same way.
+export const createIsland = (input: { build: Build; context: SimulationContext; mode?: OptimizerMode }, seed: number): Island => {
   const problem = toProblem(input.build, input.context);
   const random = createRandom(seed);
   const cache = new Map<string, number>();
@@ -47,8 +60,44 @@ export const createIsland = (input: { build: Build; context: SimulationContext }
     island.population.push({ genome: mutant, score: scoreGenome(mutant, problem, cache) });
   }
   island.best = toBest(island.population);
+  if (input.mode === 'rework') island.rework = toProblem(input.build, input.context, 'rework');
   return island;
 };
+
+// Rework: once the Optimize search stalls (or the worker's share of time is spent), the original genome, the best one
+// with every step free, and mutants of it.
+export const endSeeding = (island: Island) => {
+  const { rework } = island;
+  if (!rework) return;
+  const seed = toBestBuild(island).build;
+  const freed = island.best.genome.map((gene): Gene => (gene.kind === 'anchor' ? { kind: 'free', uid: gene.uid } : gene));
+  island.problem = rework;
+  island.rework = undefined;
+  island.cache = new Map();
+  island.seeded = { build: seed, score: scoreBuild(seed, rework) };
+  island.population = [rework.genome, freed].map((genome) => ({ genome, score: scoreGenome(genome, rework, island.cache) }));
+  while (island.population.length < POPULATION_SIZE) {
+    const mutant = repair(mutateTimes(freed, island), rework);
+    island.population.push({ genome: mutant, score: scoreGenome(mutant, rework, island.cache) });
+  }
+  island.best = toBest(island.population);
+  island.noGain = 0;
+};
+
+export const isSeeding = (island: Pick<Island, 'rework'>) => island.rework !== undefined;
+
+// Rework: the Optimize search takes SEEDING_SHARE of the time budget at most.
+export const endSeedingAfter = (island: Island, elapsedMs: number, maxSearchMs: number) => {
+  if (isSeeding(island) && elapsedMs >= maxSearchMs * SEEDING_SHARE) endSeeding(island);
+};
+
+// Rework: never below the best score of its Optimize search.
+export const toProgress = (island: Island): IslandProgress => ({
+  generation: island.generation,
+  noGain: island.noGain,
+  bestScore: Math.max(island.best.score, island.seeded?.score ?? -Infinity),
+  isSeeding: isSeeding(island),
+});
 
 // Elitism, tournament, crossover, mutations and repair, `generations` times.
 export const evolve = (island: Island, generations: number): IslandProgress => {
@@ -70,18 +119,21 @@ export const evolve = (island: Island, generations: number): IslandProgress => {
     } else {
       island.noGain += 1;
     }
+    if (isSeeding(island) && island.noGain >= NO_GAIN_GENERATIONS) endSeeding(island);
   }
-  return { generation: island.generation, noGain: island.noGain, bestScore: island.best.score };
+  return toProgress(island);
 };
 
 // A worker stops after NO_GAIN_GENERATIONS generations without gain, or its time budget.
 export const isSearchOver = ({ noGain }: Pick<IslandProgress, 'noGain'>, elapsedMs: number, maxSearchMs: number) =>
   noGain >= NO_GAIN_GENERATIONS || elapsedMs >= maxSearchMs;
 
-// The build of the best genome after the finishing pass; the original build when no candidate is valid.
+// The build of the best genome after the finishing pass; the original build when no candidate is valid. Rework: the
+// best build of its Optimize search when higher.
 export const toBestBuild = (island: Island) => {
   const { build } = evaluate(island.best.genome, island.problem);
-  return build ? toFinishedBuild(build, island.problem) : { build: island.problem.base, score: -Infinity };
+  const best = build ? toFinishedBuild(build, island.problem) : { build: island.problem.base, score: -Infinity };
+  return island.seeded && island.seeded.score > best.score ? island.seeded : best;
 };
 
 const scoreGenome = (genome: Gene[], problem: Problem, cache: Map<string, number>) => {

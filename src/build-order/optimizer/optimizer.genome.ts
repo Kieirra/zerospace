@@ -6,7 +6,7 @@ import { HORIZON_SECONDS } from '../engine/engine.constants.ts';
 import type { Build, BuildCatalog, BuildEntity, QueuedStep, TimedStep } from '../build-order.types.ts';
 import type { FitnessRun } from '../engine/engine.fitness.ts';
 import type { SimulationContext, SimulationResult } from '../engine/engine.types.ts';
-import type { Gene } from './optimizer.types.ts';
+import type { Gene, OptimizerMode } from './optimizer.types.ts';
 
 export type OriginalStep = { kind: 'timed'; step: TimedStep } | { kind: 'queued'; step: QueuedStep };
 
@@ -27,8 +27,13 @@ export interface CandidateBuild {
 }
 
 // The steps that move, in the order the original simulation starts them (never started last); the frozen ones apart.
-// The anchors keep that order, the harvesters and supply buildings are free.
-export const toGenome = (build: Build, result: Pick<SimulationResult, 'steps'>, context: SimulationContext) => {
+// The anchors keep that order, the harvesters and supply buildings are free; with Rework, every step is free.
+export const toGenome = (
+  build: Build,
+  result: Pick<SimulationResult, 'steps'>,
+  context: SimulationContext,
+  mode: OptimizerMode = 'optimize',
+) => {
   const startOf = new Map(result.steps.map(({ stepUid, startAt }) => [stepUid, startAt ?? Number.MAX_SAFE_INTEGER]));
   const entries: OriginalStep[] = [
     ...build.timed.map((step): OriginalStep => ({ step, kind: 'timed' })),
@@ -38,7 +43,7 @@ export const toGenome = (build: Build, result: Pick<SimulationResult, 'steps'>, 
   const genome: Gene[] = movable
     .map((entry, index) => ({ entry, index, start: startOf.get(entry.step.uid) ?? Number.MAX_SAFE_INTEGER }))
     .sort((a, b) => a.start - b.start || a.index - b.index)
-    .map(({ entry }) => ({ kind: isFreeStep(entry.step, context.catalog) ? 'free' : 'anchor', uid: entry.step.uid }));
+    .map(({ entry }) => ({ kind: mode === 'rework' || isFreeStep(entry.step, context.catalog) ? 'free' : 'anchor', uid: entry.step.uid }));
   const isFrozen = (step: TimedStep | QueuedStep) => isFrozenStep(step, context.catalog);
   return {
     genome,
@@ -49,7 +54,7 @@ export const toGenome = (build: Build, result: Pick<SimulationResult, 'steps'>, 
 };
 
 // Every timed step of the genes at 0 and the units without time: the chain alone gives the order, each step clicked as
-// soon as the one before it starts. The added steps take new uids, in gene order.
+// soon as the one before it starts. The added steps take new uids, in gene order; a removed step is left out.
 export const toCandidateBuild = (genome: Gene[], base: GenomeBase): CandidateBuild => {
   const addedUids = createStepUids(base.base, genome.filter(({ kind }) => kind === 'added').length);
   const timed: TimedStep[] = [...base.frozen.timed];
@@ -57,6 +62,7 @@ export const toCandidateBuild = (genome: Gene[], base: GenomeBase): CandidateBui
   const chainUids: string[] = [];
   let addedIndex = 0;
   for (const gene of genome) {
+    if (isRemovedGene(gene)) continue;
     const entry = gene.kind === 'added' ? toAddedStep(gene, addedUids[addedIndex++], base.context) : base.steps.get(gene.uid);
     if (!entry) continue;
     chainUids.push(entry.step.uid);
@@ -84,11 +90,16 @@ export const toExportedBuild = ({ build, chainUids }: CandidateBuild, run: Pick<
 
 // Cache key of a genome: two genomes with the same key give the same build.
 export const toGenomeKey = (genome: Gene[]) =>
-  genome.map((gene) => (gene.kind === 'added' ? `+${gene.entityId}@${gene.producerUid ?? ''}` : gene.uid)).join('|');
+  genome
+    .map((gene) => (gene.kind === 'added' ? `+${gene.entityId}@${gene.producerUid ?? ''}` : `${isRemovedGene(gene) ? '-' : ''}${gene.uid}`))
+    .join('|');
 
-// The entity and the pin of a gene.
+// A step Rework took out of the build: still in the genome, so a mutation may bring it back.
+export const isRemovedGene = (gene: Gene) => gene.kind === 'free' && gene.isRemoved === true;
+
+// The entity and the pin of a gene; none for a removed one, out of the build.
 export const toGeneStep = (gene: Gene, base: Pick<GenomeBase, 'steps' | 'context'>) => {
-  const step = gene.kind === 'added' ? gene : base.steps.get(gene.uid)?.step;
+  const step = gene.kind === 'added' ? gene : isRemovedGene(gene) ? undefined : base.steps.get(gene.uid)?.step;
   const entity: BuildEntity | undefined = step ? base.context.catalog.get(step.entityId) : undefined;
   return { entity, producerUid: step?.producerUid, uid: gene.kind === 'added' ? undefined : gene.uid };
 };

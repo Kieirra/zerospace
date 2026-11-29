@@ -12,7 +12,7 @@ import {
 } from './use-optimizer.helpers.ts';
 import type { Build, SideCatalog } from '../../build-order.types.ts';
 import type { SimulationContext } from '../../engine/engine.types.ts';
-import type { OptimizeOutcome, OptimizerCommand, OptimizerMessage } from '../optimizer.types.ts';
+import type { OptimizeOutcome, OptimizerCommand, OptimizerMessage, OptimizerMode } from '../optimizer.types.ts';
 
 interface OptimizerOptions {
   build: Build;
@@ -23,14 +23,14 @@ interface OptimizerOptions {
   onOutcome: (outcome: OptimizeOutcome) => void;
 }
 
-type OptimizerRun = Omit<OptimizerOptions, 'onOutcome'>;
+type OptimizerRun = Omit<OptimizerOptions, 'onOutcome'> & { mode: OptimizerMode };
 
 const STOP: OptimizerCommand = { type: 'stop' };
 
 export type OptimizerControls = ReturnType<typeof useOptimizer>;
 
-// Optimize (US-010): N workers search apart, each from its own seed (hash of the link + its index); their builds are
-// simulated again here once all are done. All of them are stopped once the best score of the search has not risen for
+// Optimize and Rework (US-010): N workers search apart, each from its own seed (hash of the link + its index); their
+// builds are simulated again here once all are done. All of them are stopped once the best score of the search has not risen for
 // NO_GAIN_GENERATIONS generations of the furthest one; they also stop with the build changing or the editor leaving.
 export const useOptimizer = ({ build, context, faction, mercenary, onOutcome }: OptimizerOptions) => {
   const [run, setRun] = useState<OptimizerRun | null>(null);
@@ -59,13 +59,14 @@ export const useOptimizer = ({ build, context, faction, mercenary, onOutcome }: 
       timer = setTimeout(() => handleOutcome(outcome), Math.max(0, MIN_OVERLAY_MS - (performance.now() - startedAt)));
     };
     const fail = () => {
-      if (!isOver) finish({ kind: 'failed', doneBefore: 0, isSupplyChecked: run.context.isSupplyChecked });
+      if (!isOver) finish({ kind: 'failed', mode: run.mode, doneBefore: 0, isSupplyChecked: run.context.isSupplyChecked });
     };
     const onMessage = (index: number, message: OptimizerMessage) => {
       if (isOver) return;
       if (message.type === 'failed') return fail();
       if (message.type === 'progress') {
-        search = toSearchProgress(search, message);
+        // Rework searching as Optimize first: its generations without gain do not stop the others.
+        if (!message.isSeeding) search = toSearchProgress(search, message);
         const noGain = toSearchNoGain(search);
         const progress = toPercent({ elapsedMs: performance.now() - startedAt, noGain });
         setPercent((current) => Math.max(current, progress));
@@ -78,7 +79,7 @@ export const useOptimizer = ({ build, context, faction, mercenary, onOutcome }: 
       builds.set(index, message.build);
       if (builds.size < count) return;
       setPercent(100);
-      finish(toOutcome(run.build, [...builds.values()], run.context));
+      finish(toOutcome(run.build, [...builds.values()], run.context, run.mode));
     };
     const created = Array.from({ length: count }, (_, index) => {
       const worker = new Worker(new URL('../optimizer.worker.ts', import.meta.url), { type: 'module' });
@@ -91,6 +92,7 @@ export const useOptimizer = ({ build, context, faction, mercenary, onOutcome }: 
         mercenaryCatalog: run.mercenary,
         seed: (seed + index) >>> 0,
         maxSearchMs: MAX_SEARCH_MS,
+        mode: run.mode,
       };
       worker.postMessage(command);
       return worker;
@@ -104,13 +106,14 @@ export const useOptimizer = ({ build, context, faction, mercenary, onOutcome }: 
   }, [run]);
 
   // Stable while the build stays: the memoized timeline receives them.
-  const start = useCallback(() => {
+  const start = useCallback((mode: OptimizerMode) => {
     setPercent(0);
-    setRun({ build, context, faction, mercenary });
+    setRun({ build, context, faction, mercenary, mode });
   }, [build, context, faction, mercenary]);
   const stop = useCallback(() => {
     for (const worker of workers.current) worker.postMessage(STOP);
   }, []);
   const status = run === null ? 'idle' : 'running';
-  return useMemo(() => ({ status, percent, isSupported: typeof Worker !== 'undefined', start, stop }), [status, percent, start, stop]);
+  const mode = run?.mode ?? null;
+  return useMemo(() => ({ status, mode, percent, isSupported: typeof Worker !== 'undefined', start, stop }), [status, mode, percent, start, stop]);
 };

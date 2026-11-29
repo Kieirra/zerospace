@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { NoticeBanner } from '../../notice-banner/notice-banner.tsx';
 import { OptimizeButton } from '../../optimizer/optimize-button/optimize-button.tsx';
+import { OPTIMIZER_TEXTS } from '../../optimizer/optimizer.constants.ts';
 import { OptimizingOverlay } from '../../optimizer/optimizing-overlay/optimizing-overlay.tsx';
 import { FullTimeline } from '../../timeline/full-timeline/full-timeline.tsx';
 import { TimelineEditingContext } from '../../timeline/timeline-editing.ts';
@@ -14,8 +15,8 @@ interface EditorTimelineProps extends TimelineViewProps {
   optimizer: OptimizerControls;
 }
 
-// The editor's main area: Optimize at the top right, the errors of no step, then the live timeline, blurred while Optimize
-// searches; a click on a mark selects its step, dragging it changes its time. Memoized: the hover-free renders (title, author) skip the heaviest
+// The editor's main area: Rework and Optimize at the top right, the errors of no step, then the live timeline, blurred
+// while they search; a click on a mark selects its step, dragging it changes its time. Memoized: the hover-free renders (title, author) skip the heaviest
 // part of the page.
 export const EditorTimeline = memo(({ editing, optimizer, ...props }: EditorTimelineProps) => {
   const errors = toGlobalErrorTexts(props.result);
@@ -26,7 +27,26 @@ export const EditorTimeline = memo(({ editing, optimizer, ...props }: EditorTime
         <h2 id="live-timeline-title" className="label-caps text-xs">
           Timeline · live
         </h2>
-        <OptimizeButton build={props.build} result={props.result} catalog={props.catalog} optimizer={optimizer} />
+        <div className="flex gap-2">
+          <OptimizeButton
+            label={OPTIMIZER_TEXTS.rework}
+            tooltip={OPTIMIZER_TEXTS.reworkTooltip}
+            build={props.build}
+            result={props.result}
+            catalog={props.catalog}
+            optimizer={optimizer}
+            onStart={() => optimizer.start('rework')}
+          />
+          <OptimizeButton
+            label={OPTIMIZER_TEXTS.button}
+            tooltip={OPTIMIZER_TEXTS.buttonTooltip}
+            build={props.build}
+            result={props.result}
+            catalog={props.catalog}
+            optimizer={optimizer}
+            onStart={() => optimizer.start('optimize')}
+          />
+        </div>
       </div>
       <div className="relative">
         {errors.length > 0 && (
@@ -39,7 +59,13 @@ export const EditorTimeline = memo(({ editing, optimizer, ...props }: EditorTime
         <TimelineEditingContext value={editing}>
           <FullTimeline {...props} />
         </TimelineEditingContext>
-        {isOptimizing && <OptimizingOverlay percent={optimizer.percent} onStop={optimizer.stop} />}
+        {isOptimizing && (
+          <OptimizingOverlay
+            text={optimizer.mode === 'rework' ? OPTIMIZER_TEXTS.reworking : OPTIMIZER_TEXTS.running}
+            percent={optimizer.percent}
+            onStop={optimizer.stop}
+          />
+        )}
       </div>
     </section>
   );

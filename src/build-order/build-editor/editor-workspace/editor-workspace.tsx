@@ -88,7 +88,7 @@ export const EditorWorkspace = ({ state, sides, faction, mercenary, notices, dis
     onRemove: removeSteps,
     onDuplicate: clipboard.duplicate,
   });
-  // Optimize (US-010): the build replaced in one undo entry, the added steps selected; else a message.
+  // Optimize and Rework (US-010): the build replaced in one undo entry, the added and moved steps selected; else a message.
   const applyOutcome = (outcome: OptimizeOutcome) => {
     const message = toOutcomeMessage(outcome, catalog);
     if (outcome.kind !== 'gain' || !outcome.build) {
@@ -100,7 +100,7 @@ export const EditorWorkspace = ({ state, sides, faction, mercenary, notices, dis
     const addedUids = toAddedUids(build, optimized);
     dispatch({ type: 'replace-build', build: optimized, addedUids });
     toasts.undoToast.show(message);
-    selection.selectMany(addedUids);
+    selection.selectMany([...addedUids, ...(outcome.reworked?.movedUids ?? [])]);
   };
   const optimizer = useOptimizer({ build: simulated, context, faction, mercenary, onOutcome: applyOutcome });
   const isOptimizing = optimizer.status === 'running';

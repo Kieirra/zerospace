@@ -2,7 +2,7 @@ import { isBuildingCategory, toStepKind } from '../build-order.helpers.ts';
 import { BASE_UID } from '../build-order.types.ts';
 import { toRequirementGroups } from '../engine/engine.analysis.ts';
 import { getResearchLocation } from '../engine/engine.research-location.ts';
-import { toGeneStep } from './optimizer.genome.ts';
+import { isRemovedGene, toGeneStep } from './optimizer.genome.ts';
 import type { BuildEntity } from '../build-order.types.ts';
 import type { Problem } from './optimizer.problem.ts';
 import type { Gene } from './optimizer.types.ts';
@@ -10,9 +10,9 @@ import type { Gene } from './optimizer.types.ts';
 // Before each simulation (US-010): the added steps over their limits leave, each step goes after what it needs (its
 // producer, requirements, research location, merge inputs), and a supply building comes before the unit that would pass
 // the cap. A chained step waiting for something placed after it would hold the whole chain. Only the free genes move:
-// the anchors keep their order.
+// the anchors keep their order. With Rework, an entity keeps one step at least.
 export const repair = (genome: Gene[], problem: Problem) => {
-  const ordered = orderByNeeds(dropExcess(genome, problem), problem);
+  const ordered = orderByNeeds(dropExcess(withOneLeft(genome, problem), problem), problem);
   return problem.supply ? withSupply(ordered, problem) : ordered;
 };
 
@@ -27,11 +27,26 @@ interface GeneLinks {
   needs: Need[];
 }
 
+// Rework: the first removed step of an entity with none left comes back (a crossover may remove both copies).
+const withOneLeft = (genome: Gene[], problem: Problem) => {
+  if (problem.removableUids.size === 0) return genome;
+  const entityOf = (uid: string) => problem.steps.get(uid)?.step.entityId;
+  const kept = new Set(genome.flatMap((gene) => (gene.kind === 'added' || isRemovedGene(gene) ? [] : [entityOf(gene.uid)])));
+  return genome.map((gene): Gene => {
+    if (gene.kind !== 'free' || !isRemovedGene(gene) || kept.has(entityOf(gene.uid))) return gene;
+    kept.add(entityOf(gene.uid));
+    return { kind: 'free', uid: gene.uid };
+  });
+};
+
+// An added unit pinned on a removed building leaves too.
 const dropExcess = (genome: Gene[], { additions }: Problem) => {
   let added = 0;
   let harvesters = 0;
+  const removedUids = new Set(genome.flatMap((gene) => (gene.kind === 'free' && isRemovedGene(gene) ? [gene.uid] : [])));
   return genome.filter((gene) => {
     if (gene.kind !== 'added') return true;
+    if (gene.producerUid !== undefined && removedUids.has(gene.producerUid)) return false;
     const isHarvester = gene.entityId === additions.harvester?.entityId;
     if (added >= additions.maxCount || (isHarvester && harvesters >= (additions.harvester?.room ?? 0))) return false;
     added += 1;

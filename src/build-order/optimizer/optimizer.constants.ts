@@ -15,6 +15,8 @@ export const MAX_ADDED_STEPS = 12;
 // furthest one, or after this time (Kieirra 2026-11-29).
 export const NO_GAIN_GENERATIONS = 15;
 export const MAX_SEARCH_MS = 6000;
+// Rework first searches as Optimize, its best build a floor for the rest (US-010, lot 6): half the time at most.
+export const SEEDING_SHARE = 0.5;
 // The overlay stays at least this long, so the search is seen (Kieirra 2026-11-29).
 export const MIN_OVERLAY_MS = 1500;
 // Generations of a worker between two progress messages.
@@ -37,18 +39,29 @@ export const ANNOUNCE_MS = 2000;
 
 export const OPTIMIZER_TEXTS = {
   button: 'Optimize',
+  buttonTooltip:
+    'Runs a genetic algorithm that tries many variants of your build to cut the waiting time between steps. Your steps keep their order. It starts them earlier, moves harvesters and supply buildings, and adds units where a producer sits idle. Undo brings your build back.',
+  rework: 'Rework',
+  reworkTooltip:
+    'Runs a genetic algorithm that tries many variants of your build, and this one may change your build order. Steps can swap places, harvesters and supply buildings are added where they help, and an extra production building can be removed when the economy cannot keep it busy. Talents and Misc steps never move. Undo brings your build back.',
   empty: 'Empty build.',
   errors: 'Steps in error.',
   nothingToMove: 'No step to optimize.',
   unsupported: 'Not supported by this browser.',
   running: 'Optimizing… {percent} %',
+  reworking: 'Reworking… {percent} %',
   stop: 'Stop',
   gain: 'Done {before} → {after} · -{delta}',
   added: ' · +{count} {name}',
   sameDone: 'Done {before} · 0:00 · {count} steps earlier',
+  // Rework: a segment at 0 is left out.
+  done: 'Done {before}',
+  moved: ' · {count} moved',
+  removed: ' · {count} removed',
   noGain: 'Done {before} · no gain',
   supplySuffix: ' · supply not checked',
   failed: 'Optimize failed. Build unchanged.',
+  reworkFailed: 'Rework failed. Build unchanged.',
   requires: 'Add requirements',
   requiresTooltip: 'Add the missing buildings and researches first.',
 } as const;

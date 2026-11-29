@@ -5,14 +5,15 @@ import { useAnimatedDots } from './hooks/use-animated-dots.ts';
 import { useThrottledValue } from './hooks/use-throttled-value.ts';
 
 interface OptimizingOverlayProps {
+  // 'Optimizing… {percent} %' or 'Reworking… {percent} %'.
+  text: string;
   percent: number;
   onStop: () => void;
 }
 
-const [RUNNING_LABEL, RUNNING_PERCENT] = OPTIMIZER_TEXTS.running.split('…');
-
-// Over the timeline while Optimize searches (US-010): blurred, the percent and Stop, focused at once; Escape stops too.
-export const OptimizingOverlay = ({ percent, onStop }: OptimizingOverlayProps) => {
+// Over the timeline while Optimize or Rework searches (US-010): blurred, the percent and Stop, focused at once; Escape stops too.
+export const OptimizingOverlay = ({ text, percent, onStop }: OptimizingOverlayProps) => {
+  const [label, percentText] = text.split('…');
   const stopRef = useRef<HTMLButtonElement>(null);
   const dots = useAnimatedDots();
   const announced = useThrottledValue(percent, ANNOUNCE_MS);
@@ -38,12 +39,12 @@ export const OptimizingOverlay = ({ percent, onStop }: OptimizingOverlayProps) =
       )}
     >
       <p aria-hidden="true" className="text-sm tabular-nums">
-        {RUNNING_LABEL}
+        {label}
         <span className="inline-block w-[1.2em] text-left">{dots}</span>
-        {RUNNING_PERCENT.replace('{percent}', String(percent))}
+        {percentText.replace('{percent}', String(percent))}
       </p>
       <p role="status" aria-live="polite" className="sr-only">
-        {OPTIMIZER_TEXTS.running.replace('{percent}', String(announced))}
+        {text.replace('{percent}', String(announced))}
       </p>
       <button
         ref={stopRef}
