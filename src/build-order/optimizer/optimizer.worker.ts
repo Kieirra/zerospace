@@ -14,7 +14,7 @@ const fail = (error: unknown) => post({ type: 'failed', message: error instanceo
 const search = (request: OptimizerRequest) => {
   const startedAt = performance.now();
   const context = createSimulationContext(request.build, request.factionCatalog, request.mercenaryCatalog);
-  const island = createIsland({ build: request.build, context, mode: request.mode }, request.seed);
+  const island = createIsland({ build: request.build, context, mode: request.mode, priorities: request.priorities }, request.seed);
   const runSlice = () => {
     try {
       const sliceEnd = performance.now() + SLICE_MS;

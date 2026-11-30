@@ -1,4 +1,5 @@
 import type { Build, SideCatalog } from '../build-order.types.ts';
+import type { PriorityId } from './optimizer.priorities.ts';
 
 // Optimize keeps the order of the build; Rework may change it and remove a duplicate producer building (US-010, lot 6).
 export type OptimizerMode = 'optimize' | 'rework';
@@ -20,13 +21,24 @@ export interface OptimizerRequest extends OptimizerInput {
   seed: number;
   maxSearchMs: number;
   mode: OptimizerMode;
+  // Order of the weights (lot 8).
+  priorities: readonly PriorityId[];
 }
 
 // Main thread → worker: start a search, or stop it and send the best build found so far.
 export type OptimizerCommand = ({ type: 'start' } & OptimizerRequest) | { type: 'stop' };
 
 export type OptimizerMessage =
-  | { type: 'progress'; generation: number; noGain: number; elapsedMs: number; bestScore: number; isSeeding: boolean }
+  | {
+      type: 'progress';
+      generation: number;
+      noGain: number;
+      elapsedMs: number;
+      bestScore: number;
+      // The ready times of the ★ of the best build, in their order (lot 8).
+      bestTargetEnds: readonly number[];
+      isSeeding: boolean;
+    }
   | { type: 'done'; build: Build; score: number }
   | { type: 'failed'; message: string };
 

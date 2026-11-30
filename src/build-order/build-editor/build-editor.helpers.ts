@@ -4,6 +4,7 @@ import { toGroupLimitText } from '../engine/engine.diagnostics.ts';
 import { EXCLUSIVE_GROUP_LIMITS } from '../game-data/game-data.constants.ts';
 import { MAX_STEPS } from '../link/link.constants.ts';
 import { resolveRules } from '../rules/rules.helpers.ts';
+import { PAGE_TITLE } from './build-editor.constants.ts';
 import type { Build, BuildCatalog, BuildEntity, QueuedStep, Side, TimedStep } from '../build-order.types.ts';
 import type { GameRules } from '../rules/rules.data.ts';
 
@@ -94,7 +95,7 @@ export const toRemovedText = (before: Build, after: Build | null, catalog: Build
 };
 
 // An absent value is left out, never written as undefined: the link and the comparisons stay clean.
-export const withOptional = <S extends TimedStep | QueuedStep, K extends keyof S & ('producerUid' | 'at' | 'repeat')>(
+export const withOptional = <S extends TimedStep | QueuedStep, K extends keyof S & ('producerUid' | 'at' | 'repeat' | 'targetRank')>(
   step: S,
   key: K,
   value: S[K],
@@ -108,3 +109,6 @@ export const withOptional = <S extends TimedStep | QueuedStep, K extends keyof S
 
 export const toSideChangeText = (kind: 'faction' | 'mercenary', count: number, oldName: string) =>
   `Change ${kind}? ${formatStepCount(count)} from ${oldName} will be removed.`;
+
+// Title of the browser tab and of a bookmark: 'Rush Exalted · Theorycraft', 'Theorycraft' without a title.
+export const toDocumentTitle = (title: string) => (title.trim() === '' ? PAGE_TITLE : `${title.trim()} · ${PAGE_TITLE}`);

@@ -15,6 +15,7 @@ import { useOptimizer } from '../../optimizer/hooks/use-optimizer.ts';
 import { toAddedUids, toOutcomeMessage } from '../../optimizer/hooks/use-optimizer.helpers.ts';
 import { toRemovedText } from '../build-editor.helpers.ts';
 import { editorReducer } from '../build-editor.reducer.ts';
+import { toTargetLabels } from '../build-editor.targets.ts';
 import { EditorPalette } from '../editor-palette/editor-palette.tsx';
 import { EditorToasts } from '../editor-toasts/editor-toasts.tsx';
 import { EditorTimeline } from '../editor-timeline/editor-timeline.tsx';
@@ -103,11 +104,13 @@ export const EditorWorkspace = ({ state, sides, faction, mercenary, notices, dis
     const optimized = { ...build, timed: outcome.build.timed, queued: outcome.build.queued };
     const addedUids = toAddedUids(build, optimized);
     dispatch({ type: 'replace-build', build: optimized, addedUids });
-    beforeAfter.show(toBeforeAfter(outcome, addedUids.length, { before: result, after: simulateBuild(optimized, context) }, context));
+    const runs = { before: result, after: simulateBuild(optimized, context) };
+    beforeAfter.show(toBeforeAfter(outcome, addedUids.length, runs, context, toTargetLabels(optimized, catalog)));
     selection.selectMany([...addedUids, ...(outcome.reworked?.movedUids ?? [])]);
   };
   // Stable: the memoized timeline receives it.
   const undo = useCallback(() => dispatch({ type: 'undo' }), [dispatch]);
+  const orderTargets = useCallback((uids: string[]) => dispatch({ type: 'order-targets', uids }), [dispatch]);
   const optimizer = useOptimizer({ build: simulated, context, faction, mercenary, onOutcome: applyOutcome });
   const isOptimizing = optimizer.status === 'running';
   const hasSelection = selectedUids.length > 0;
@@ -178,6 +181,7 @@ export const EditorWorkspace = ({ state, sides, faction, mercenary, notices, dis
           optimizer={optimizer}
           beforeAfter={beforeAfter.shown}
           onUndo={undo}
+          onOrderTargets={orderTargets}
         />
       </div>
       {selection.panelUid !== null && (

@@ -125,7 +125,9 @@ describe('Link v3: invalid codes', () => {
     ['not JSON', `3.${toBase64Url('not json')}`],
     ['not an array', toCode({ a: 1 })],
     ['7 elements', toCode(JSON.parse(EXAMPLE_JSON).slice(0, 7))],
-    ['9 elements', toCode([...JSON.parse(EXAMPLE_JSON), []])],
+    // The 9th element, the ★ targets (US-010, lot 8), is optional: 9 elements are valid since then.
+    ['10 elements', toCode([...JSON.parse(EXAMPLE_JSON), [0], []])],
+    ['targets not in a list', toCode([...JSON.parse(EXAMPLE_JSON), 0])],
   ])('should be invalid with %s', (_, code) => {
     expect(decodeBuildCode(code, SIDES)).toEqual({ status: 'invalid' });
   });
@@ -155,6 +157,66 @@ describe('Link v3: invalid codes', () => {
     const changes = { 6: Array.from({ length: 100 }, () => ['b.barracks', 0]), 7: Array.from({ length: 100 }, () => ['u.sentinel']) };
 
     expect(decodeBuildCode(withTuple(changes), SIDES).status).toBe('ok');
+  });
+});
+
+describe('Link v3: steps prioritized with ★ (US-010, lot 8)', () => {
+  // The Sentinel (index 4) first, then the Barracks (index 1).
+  const withTargets: BuildLink = {
+    ...EXAMPLE_LINK,
+    timed: [EXAMPLE_LINK.timed[0], { ...EXAMPLE_LINK.timed[1], targetRank: 2 }],
+    queued: [EXAMPLE_LINK.queued[0], EXAMPLE_LINK.queued[1], { ...EXAMPLE_LINK.queued[2], targetRank: 1 }],
+  };
+  const ninthOf = (code: string) => JSON.parse(atob(code.slice(2).replace(/-/g, '+').replace(/_/g, '/')))[8];
+
+  it('should write the ★ as a 9th element, their indexes in timed then queued in their order, and read them back', () => {
+    const code = encodeBuildLink(withTargets);
+
+    expect(ninthOf(code)).toEqual([4, 1]);
+    expect(decodeBuildCode(code, SIDES)).toEqual({ status: 'ok', link: withTargets });
+  });
+
+  it('should read a list in the order of the build, the order of a link written before the order of the ★', () => {
+    const decoded = decodeBuildCode(toCode([...JSON.parse(EXAMPLE_JSON), [1, 4]]), SIDES);
+
+    expect(decoded.status === 'ok' && [decoded.link.timed[1].targetRank, decoded.link.queued[2].targetRank]).toEqual([1, 2]);
+  });
+
+  it('should write ranks with gaps or a tie as their order, the build order breaking the tie', () => {
+    const gaps = { ...withTargets, timed: [{ ...EXAMPLE_LINK.timed[0], targetRank: 7 }, { ...EXAMPLE_LINK.timed[1], targetRank: 7 }] };
+
+    expect(ninthOf(encodeBuildLink(gaps))).toEqual([4, 0, 1]);
+  });
+
+  it('should leave the 9th element out without ★: an old link of 8 elements reads the same', () => {
+    expect(encodeBuildLink(EXAMPLE_LINK)).toBe(`3.${toBase64Url(EXAMPLE_JSON)}`);
+    expect(decodeBuildCode(`3.${toBase64Url(EXAMPLE_JSON)}`, SIDES)).toEqual({ status: 'ok', link: EXAMPLE_LINK });
+  });
+
+  it('should skip an index that is no whole number, an index met again keeping its first rank', () => {
+    const decoded = decodeBuildCode(toCode([...JSON.parse(EXAMPLE_JSON), [1.5, '1', null, 4, 4, 1]]), SIDES);
+
+    expect(decoded).toEqual({ status: 'ok', link: withTargets });
+  });
+
+  it('should carry the ★ of a build and their order into its link', () => {
+    const build: Build = {
+      version: 3,
+      dataVersion: 'old',
+      factionId: 'protectorate',
+      mercenaryId: null,
+      heroId: null,
+      title: '',
+      author: '',
+      timed: [{ uid: 's1', entityId: 'protectorate/building/barracks', at: 30, targetRank: 2 }],
+      queued: [{ uid: 's2', entityId: 'protectorate/unit/sentinel', targetRank: 1 }, { uid: 's3', entityId: 'protectorate/unit/sentinel' }],
+    };
+
+    expect(toBuildLink(build)).toMatchObject({
+      timed: [{ ref: 'b.barracks', targetRank: 2 }],
+      queued: [{ ref: 'u.sentinel', targetRank: 1 }, { ref: 'u.sentinel' }],
+    });
+    expect(toBuildLink(build).queued[1]).not.toHaveProperty('targetRank');
   });
 });
 

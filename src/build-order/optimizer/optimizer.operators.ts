@@ -74,8 +74,9 @@ export const toggleRemoval: Operator = (genome, problem, random) => {
   return genome.with(index, isRemovedGene(gene) ? { kind: 'free', uid: gene.uid } : { ...gene, isRemoved: true });
 };
 
-// The removable genes a toggle may flip: any removed one, a kept one while another step of its entity stays.
-export const toRemovalIndexes = (genome: Gene[], problem: Pick<Problem, 'removableUids' | 'steps'>) => {
+// The removable genes a toggle may flip: any removed one, a kept one while another step of its entity stays or when its
+// entity may leave whole (lot 8).
+export const toRemovalIndexes = (genome: Gene[], problem: Pick<Problem, 'removableUids' | 'keptEntityIds' | 'steps'>) => {
   if (problem.removableUids.size === 0) return [];
   const entityOf = (uid: string) => problem.steps.get(uid)?.step.entityId;
   const kept = new Map<string | undefined, number>();
@@ -83,23 +84,26 @@ export const toRemovalIndexes = (genome: Gene[], problem: Pick<Problem, 'removab
     if (gene.kind !== 'added' && !isRemovedGene(gene)) kept.set(entityOf(gene.uid), (kept.get(entityOf(gene.uid)) ?? 0) + 1);
   }
   return genome.flatMap((gene, index) =>
-    gene.kind === 'free' && problem.removableUids.has(gene.uid) && (isRemovedGene(gene) || (kept.get(entityOf(gene.uid)) ?? 0) > 1)
+    gene.kind === 'free' &&
+    problem.removableUids.has(gene.uid) &&
+    (isRemovedGene(gene) || !problem.keptEntityIds.has(entityOf(gene.uid) ?? '') || (kept.get(entityOf(gene.uid)) ?? 0) > 1)
       ? [index]
       : [],
   );
 };
 
 const toOperators = (genome: Gene[], problem: Problem) => {
-  const { harvester, supplyId, producers, maxCount } = problem.additions;
+  const { harvester, supplyId, producers, maxCount, maxUnitCount } = problem.additions;
   const added = genome.filter((gene) => gene.kind === 'added');
   const canAdd = added.length < maxCount;
+  const units = added.filter(({ entityId }) => entityId !== harvester?.entityId && entityId !== supplyId).length;
   const harvesters = added.filter(({ entityId }) => entityId === harvester?.entityId).length;
   const freeCount = toFreeIndexes(genome).length;
   return [
     ...(freeCount >= 2 ? [swap] : []),
     ...(freeCount >= 1 && genome.length >= 2 ? [shift] : []),
     ...(canAdd && harvester && harvesters < harvester.room ? [addHarvester] : []),
-    ...(canAdd && producers.length > 0 ? [addUnit] : []),
+    ...(canAdd && units < maxUnitCount && producers.length > 0 ? [addUnit] : []),
     ...(canAdd && supplyId ? [addSupply] : []),
     ...(added.length > 0 ? [removeAdded] : []),
     ...(toRemovalIndexes(genome, problem).length > 0 ? [toggleRemoval] : []),

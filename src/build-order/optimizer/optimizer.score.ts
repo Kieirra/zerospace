@@ -3,7 +3,8 @@ import type { FitnessOrder, FitnessRun } from '../engine/engine.fitness.ts';
 
 // What the score reads of a run: `simulateForScore` or a `simulateBuild` result (US-010).
 export interface ScoredRun extends Pick<FitnessRun, 'isValid' | 'endTime'> {
-  orders: Pick<FitnessOrder, 'entityId' | 'endAt'>[];
+  // The step and the copy of an order: read with ★ targets only.
+  orders: (Pick<FitnessOrder, 'entityId' | 'endAt'> & Partial<Pick<FitnessOrder, 'stepUid' | 'occurrence'>>)[];
 }
 
 // Ready times of the bases of the original build, by entity, earliest first.
@@ -18,6 +19,56 @@ export const toScore = (run: ScoredRun, horizon: number, weights: ReadonlyMap<st
     if (endAt !== null && endAt <= horizon) score += (weights.get(entityId) ?? 0) * (horizon - endAt);
   }
   return score;
+};
+
+// What a search compares (US-010, lot 8): the ready times of the ★ in their order, then the score. Kept apart, never
+// added into one number: exact whatever the count of ★ (Kieirra 2026-11-30).
+export interface Fitness {
+  score: number;
+  // Seconds, the n-th ★ at n; [] without ★ and for a refused run.
+  targetEnds: readonly number[];
+}
+
+export const REFUSED: Fitness = { score: -Infinity, targetEnds: [] };
+
+// The score, and the ready time of each ★ in its order; a ★ never ready refuses the run.
+export const toFitness = (
+  run: ScoredRun,
+  horizon: number,
+  weights: ReadonlyMap<string, number>,
+  baseDeadlines: BaseDeadlines,
+  targetUids: readonly string[] = [],
+): Fitness => {
+  const score = toScore(run, horizon, weights, baseDeadlines);
+  const targetEnds = score === -Infinity ? null : toTargetEnds(run, targetUids);
+  return targetEnds ? { score, targetEnds } : REFUSED;
+};
+
+// Above 0 when `a` is better: lexicographic, the ★ n°1 out earlier first, then the n°2…, then the higher score. A
+// refused run is below any other.
+export const compareFitness = (a: Fitness, b: Fitness) => {
+  if (a.score === -Infinity || b.score === -Infinity) return a.score === b.score ? 0 : a.score === -Infinity ? -1 : 1;
+  for (let index = 0; index < Math.min(a.targetEnds.length, b.targetEnds.length); index += 1) {
+    if (a.targetEnds[index] !== b.targetEnds[index]) return a.targetEnds[index] < b.targetEnds[index] ? 1 : -1;
+  }
+  return a.score === b.score ? 0 : a.score > b.score ? 1 : -1;
+};
+
+// Ready time of each ★ in its order (seconds); null when one is never ready. A ★ with no order (a talent, an event) has
+// no ready time: left out.
+export const toTargetEnds = (run: Pick<ScoredRun, 'orders'>, targetUids: readonly string[]) => {
+  const ends = new Map<string, number | null>();
+  for (const { stepUid, occurrence, endAt } of run.orders) {
+    if (occurrence === 0 && stepUid !== undefined) ends.set(stepUid, endAt);
+  }
+  const targetEnds: number[] = [];
+  for (const uid of targetUids) {
+    if (!ends.has(uid)) continue;
+    const end = ends.get(uid);
+    if (end === null || end === undefined) return null;
+    targetEnds.push(end);
+  }
+  return targetEnds;
 };
 
 export const toBaseDeadlines = (original: Pick<ScoredRun, 'orders'>, catalog: BuildCatalog): BaseDeadlines => {

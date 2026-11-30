@@ -61,6 +61,9 @@ export interface TimelineEditing {
   // keyboard.
   onRemove: (stepUids: string[]) => void;
   onDuplicate: (stepUids: string[]) => void;
+  // ★ targets of the build and the Prioritize ★ / Unprioritize ★ entry of the menu (US-010, lot 8).
+  targetUids: ReadonlySet<string>;
+  onSetTarget: (stepUids: string[], isTarget: boolean) => void;
 }
 
 export const TimelineEditingContext = createContext<TimelineEditing | null>(null);

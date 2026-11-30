@@ -6,6 +6,8 @@ import { toRequiresConjunction } from '../../engine/engine.analysis.ts';
 import { toNames } from '../../engine/engine.placement.ts';
 import { isReplicateStep } from '../../engine/engine.replicate.ts';
 import { REPLICATE_TOPBAR_ID } from '../../game-data/game-data.constants.ts';
+import { OPTIMIZER_TEXTS } from '../../optimizer/optimizer.constants.ts';
+import { PriorityStar } from '../../priority-star/priority-star.tsx';
 import { ERROR_COLOR } from '../../timeline/timeline.styles.ts';
 import { WikiLink } from '../../wiki-link/wiki-link.tsx';
 import { toAllSteps } from '../build-editor.helpers.ts';
@@ -51,7 +53,7 @@ const AS_SOON_AS_POSSIBLE = 'As soon as possible';
 // The step selected on the timeline: its errors first, its click time and its building (Kieirra 2026-11-19), the loop
 // of a unit, its Click, Start and Ready times, its wiki page and Remove. Next to its first mark. An event has no wiki
 // page. A merge shows its inputs and its cost, a Replicate copy its target, energy and supply, a unit a merge took the
-// merges it went into (US-009).
+// merges it went into (US-009). A step prioritized with ★ shows its star before its name (US-010, lot 8).
 export const StepPanel = ({ stepUid, build, result, context, dispatch, onRemove, onClose, onEscape, onSelect }: StepPanelProps) => {
   const { ref, height } = useElementHeight<HTMLDivElement>();
   const anchor = useStepAnchor(stepUid);
@@ -95,6 +97,11 @@ export const StepPanel = ({ stepUid, build, result, context, dispatch, onRemove,
       <div className="flex items-center gap-2">
         <EntityIcon entity={entity} />
         <h3 ref={titleRef} id={`step-panel-${stepUid}`} tabIndex={-1} className="flex-1 font-semibold outline-none">
+          {step.targetRank !== undefined && (
+            <span className="mr-1.5 inline-flex align-[-2px]">
+              <PriorityStar size={15} label={OPTIMIZER_TEXTS.prioritized} />
+            </span>
+          )}
           {entity.displayName}
         </h3>
         <button type="button" aria-label="Close" title="Close" onClick={onClose} className="size-6 cursor-pointer text-muted hover:text-text">

@@ -120,6 +120,20 @@ describe('Link: odd values inside a readable code', () => {
     expect(() => openAndSimulate(withSteps(timed, queued))).not.toThrow();
   });
 
+  it.each([
+    ['huge, negative and odd indexes', [1e30, -1, 0.5, 'x', null, [], {}]],
+    ['an index on a dropped step', [0, 1]],
+    ['the same index twice', [1, 1]],
+  ])('should open a link whose ★ targets hold %s, the steps kept (US-010, lot 8)', (_, targets) => {
+    const code = toCode(['26399317', 'protectorate', 'marran', '', '', '', [['b.nothing', 0], ['b.barracks', 5]], [['u.prospector']], targets]);
+    const build = openAndSimulate(code);
+
+    expect(typeof build === 'object' && [...build.timed, ...build.queued].map(({ entityId }) => entityId)).toEqual([
+      'protectorate/building/barracks',
+      'protectorate/unit/prospector',
+    ]);
+  });
+
   it('should open the longest allowed link without throwing', () => {
     const timed = Array.from({ length: 100 }, (_, index) => ['b.barracks', index * 10]);
     const queued = Array.from({ length: 100 }, (_, index) => ['u.sentinel', index]);

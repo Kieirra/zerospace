@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { simulateBuild } from '../../engine/engine.ts';
+import { toTargetUids } from '../build-editor.targets.ts';
 import { INITIAL_EDITOR_STATE, editorReducer } from '../build-editor.reducer.ts';
 import {
   REFUSED_DROP,
@@ -85,6 +86,8 @@ export const useEditorTimelineEditing = ({ build, context, result, selection, di
       },
       onRemove: (stepUids) => commands.current.onRemove(stepUids),
       onDuplicate: (stepUids) => commands.current.onDuplicate(stepUids),
+      targetUids: new Set(toTargetUids(build)),
+      onSetTarget: (stepUids, isTarget) => dispatch({ type: 'set-target', uids: stepUids, isTarget }),
     };
   }, [selectedUids, select, toggle, selectMany, clear, build, context, result, dispatch]);
   return { editing, toPasteTarget: () => pasteTarget.current };

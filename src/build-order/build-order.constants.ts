@@ -14,3 +14,6 @@ export const KIND_COLORS = {
 
 export const MAX_TITLE_LENGTH = 60;
 export const MAX_AUTHOR_LENGTH = 30;
+
+// The ★ of a prioritized step (US-010, lot 8): a bright yellow, readable on the dark background (Kieirra 2026-11-30).
+export const PRIORITY_STAR_COLOR = '#facc15';

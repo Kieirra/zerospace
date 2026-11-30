@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toSide } from '../catalog/catalog.helpers.ts';
 import { sideFiles, toBuild } from '../engine/engine.wiki-fixtures.ts';
-import { countSideSteps, createStepUids, toDefaultHeroId, toKeptHeroId, toSideChangeText } from './build-editor.helpers.ts';
+import { countSideSteps, createStepUids, toDefaultHeroId, toDocumentTitle, toKeptHeroId, toSideChangeText } from './build-editor.helpers.ts';
 
 const sides = sideFiles.map((file) => toSide(file, sideFiles));
 
@@ -47,5 +47,14 @@ describe('Editor: step uids', () => {
 
     expect(createStepUids(build, 2)).toEqual(['s8', 's9']);
     expect(createStepUids({ timed: [], queued: [] }, 1)).toEqual(['s1']);
+  });
+});
+
+describe('Title of the browser tab (Kieirra 2026-11-30)', () => {
+  it('should put the title of the build first, trimmed, and Theorycraft alone without title', () => {
+    expect(toDocumentTitle('Rush Exalted')).toBe('Rush Exalted · Theorycraft');
+    expect(toDocumentTitle('  Poussée 🚀 ')).toBe('Poussée 🚀 · Theorycraft');
+    expect(toDocumentTitle('')).toBe('Theorycraft');
+    expect(toDocumentTitle('   ')).toBe('Theorycraft');
   });
 });

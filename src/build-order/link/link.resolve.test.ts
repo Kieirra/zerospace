@@ -153,3 +153,23 @@ describe('Link v3: tolerant resolution', () => {
     expect(resolved).toMatchObject({ isDataVersionChanged: true, linkDataVersion: 'old' });
   });
 });
+
+describe('Link v3: steps prioritized with ★ (US-010, lot 8)', () => {
+  it('should give back the ★ of a build in their order, timed and queued', () => {
+    const ranks: Record<string, number> = { s9: 1, s3: 2, s7: 3 };
+    const withRank = <S extends { uid: string }>(step: S) => (ranks[step.uid] ? { ...step, targetRank: ranks[step.uid] } : step);
+    const prioritized: Build = { ...BUILD, timed: BUILD.timed.map(withRank), queued: BUILD.queued.map(withRank) };
+
+    expect(roundTrip(prioritized).build).toEqual(prioritized);
+  });
+
+  it('should keep the rank on its step when an unknown step before it is dropped', () => {
+    const { build } = resolve({
+      timed: [{ ref: 'b.nothing', at: 0, producerIndex: null }, { ref: 'b.barracks', at: 10, producerIndex: null, targetRank: 3 }],
+      queued: [{ ref: 'u.ghost', producerIndex: null, at: null, targetRank: 1 }, { ref: 'u.sentinel', producerIndex: null, at: null, targetRank: 2 }],
+    });
+
+    expect(build.timed).toEqual([{ uid: 's1', entityId: 'protectorate/building/barracks', at: 10, targetRank: 3 }]);
+    expect(build.queued).toEqual([{ uid: 's2', entityId: 'protectorate/unit/sentinel', targetRank: 2 }]);
+  });
+});

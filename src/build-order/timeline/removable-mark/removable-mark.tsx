@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import { TargetStar } from '../target-star/target-star.tsx';
 import { useTimelineEditing } from '../timeline-editing.ts';
 import type { ReactNode } from 'react';
 import type { TimelineItem } from '../timeline.types.ts';
@@ -14,12 +15,13 @@ interface RemovableMarkProps {
 
 // A step mark and its ✕ (Kieirra 2026-11-19), shown on hover or keyboard focus over the right end of the mark, past it
 // when the mark is narrower; a click removes the step alone (Undo in the toast), never selects, opens or drags it.
-// A copy of a loop has no ✕: it goes with its step.
+// A copy of a loop has no ✕: it goes with its step. The mark of a ★ target carries its star (US-010, lot 8).
 export const RemovableMark = ({ item, left, top, children }: RemovableMarkProps) => {
   const { onRemove } = useTimelineEditing();
   return (
     <div className="group/mark absolute flex w-max" style={{ left, top }}>
       {children}
+      {item.isTarget && <TargetStar />}
       {item.occurrence === 0 && (
         <button
           type="button"
