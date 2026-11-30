@@ -13,7 +13,7 @@ export const toTargetUids = (build: Steps) =>
     .map(({ step }) => step.uid);
 
 // A new ★ goes last.
-export const toNextTargetRank = (build: Steps) => Math.max(0, ...toAllSteps(build).map(({ targetRank }) => targetRank ?? 0)) + 1;
+const toNextTargetRank = (build: Steps) => Math.max(0, ...toAllSteps(build).map(({ targetRank }) => targetRank ?? 0)) + 1;
 
 // Prioritize ★ (in the order of `uids`, after the ones there are) or Unprioritize ★; the same build when nothing changes.
 export const setTargets = (build: Build, uids: string[], isTarget: boolean): Build => {

@@ -8,6 +8,8 @@ export interface StepMenuRequest {
   pointer: { x: number; y: number };
   // The selection when the mark is part of it, else the step of the mark alone.
   uids: string[];
+  // The right-clicked step: Prioritize ★ and Unprioritize ★ act on it alone (Kieirra 2026-11-30).
+  uid: string;
   // The right-clicked mark: the keyboard focus goes back to it.
   mark: HTMLElement;
 }
@@ -24,7 +26,7 @@ export const useStepMenu = (editing: TimelineEditing) => {
     event.preventDefault();
     const isSelected = editing.selectedUids.has(uid);
     if (!isSelected) editing.onSelectRect([uid], false);
-    setRequest({ pointer: { x: event.clientX, y: event.clientY }, uids: isSelected ? [...editing.selectedUids] : [uid], mark });
+    setRequest({ pointer: { x: event.clientX, y: event.clientY }, uids: isSelected ? [...editing.selectedUids] : [uid], uid, mark });
   };
 
   return { request, onContextMenu, close: () => setRequest(null) };

@@ -25,23 +25,23 @@ const targetsOf = (build: Build) =>
 describe('Add requirements and ★ targets (US-010, lot 8)', () => {
   const empty = toBuild('the-legion', null, []);
 
-  it('should mark the step of the card clicked, never its chain', () => {
+  // Kieirra 2026-11-30: a ★ only comes from the right-click menu.
+  it('should mark nothing, neither the step of the card nor its chain', () => {
     const { action, build } = click(empty, EXALTED, true);
 
     expect(action?.type).toBe('add-chain');
     expect([...build.timed, ...build.queued].length).toBeGreaterThan(2);
-    expect(targetsOf(build)).toEqual([EXALTED]);
+    expect(targetsOf(build)).toEqual([]);
   });
 
-  it('should mark the card with nothing missing too, a unit or a building', () => {
+  it('should mark nothing for a card with nothing missing either, a unit or a building', () => {
     const first = click(empty, EXALTED, true).build;
     const second = click(first, EXALTED, true);
     const building = click(second.build, BARRACKS, true);
 
     expect(second.action?.type).toBe('add-queued');
-    expect(targetsOf(second.build)).toEqual([EXALTED, EXALTED]);
     expect(building.action?.type).toBe('add-timed');
-    expect(targetsOf(building.build)).toEqual([EXALTED, EXALTED, BARRACKS]);
+    expect(targetsOf(building.build)).toEqual([]);
   });
 
   it('should mark nothing without Add requirements', () => {

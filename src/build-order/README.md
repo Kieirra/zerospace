@@ -381,10 +381,11 @@ Steps prioritized with ★ (targets in the code) and the priorities of the score
 - A prioritized step carries its rank (`targetRank` on a `TimedStep` or a `QueuedStep`): the ★ come out in the order
   of their ranks, a tie (a duplicated step) in the order of the build. A rank on the step rather than a list in the
   build: removing a step takes it out of the order by itself, undo and redo bring it back with it, and a uid given
-  again later can never inherit a ★. The right-click menu of a mark sets **Prioritize ★** on every step of the menu,
-  after the ★ there are, or **Unprioritize ★** when all of them are prioritized already, in one undo. A card clicked
-  with Add requirements prioritizes its own step, last, never the chain it adds (so the ★ follow the order of the
-  clicks); without Add requirements nothing is marked. A full yellow star (#facc15, `PRIORITY_STAR_COLOR`) with a thick black outline (SVG, `paint-order: stroke`,
+  again later can never inherit a ★. A ★ only comes from the right-click menu of a mark (Kieirra 2026-11-30):
+  **Prioritize ★** on the right-clicked step alone, after the ★ there are, or **Unprioritize ★** when it is prioritized
+  already, in one undo, never on the rest of the selection. Add requirements, Optimize and Rework never mark a step,
+  neither the step of the card nor the steps they add. A ★ on a unit in a loop aims at the first unit of the loop, its
+  step: the score and the Before / After card read its first ready time, never a copy. A full yellow star (#facc15, `PRIORITY_STAR_COLOR`) with a thick black outline (SVG, `paint-order: stroke`,
   `priority-star/`) sits on the top left corner of the mark (never its copies), over it, so the mark keeps its size;
   the step panel shows it before the name, and the mark is read `Prioritized …`. The menus and the card keep the ★
   character, in yellow (`star-text/`). The tooltips of Optimize and Rework say `It follows the priorities set in the

@@ -9,7 +9,7 @@ const start = { past: [], present: editing(ARMY), future: [], isEditingAuthor: f
 const targetsOf = (state: { build: typeof ARMY | null }) => toTargetUids(state.build ?? ARMY);
 
 describe('Editor reducer: steps prioritized with ★ (US-010, lot 8)', () => {
-  it('should prioritize every step of the menu in one undo entry, last in the order, and undo back', () => {
+  it('should prioritize every step given in one undo entry, last in the order, and undo back', () => {
     const set = editorHistoryReducer(start, { type: 'set-target', uids: ['s5', 's1'], isTarget: true });
 
     expect(set.past).toHaveLength(1);
@@ -59,21 +59,15 @@ describe('Editor reducer: steps prioritized with ★ (US-010, lot 8)', () => {
     expect(targetsOf(removed)).toEqual(['s1', 's7']);
   });
 
-  it('should prioritize the last step of a chain only, the step of the card, in the order of the clicks', () => {
-    const chain = run(
+  it('should never prioritize a step added, a chain of Add requirements included (Kieirra 2026-11-30)', () => {
+    const added = run(
       ARMY,
-      { type: 'add-queued', entityId: WORKER.id, isTarget: true },
-      { type: 'add-chain', entityIds: [LAB.id, RESEARCH.id, SENTINEL.id], at: 60, catalog: CATALOG, isTarget: true },
+      { type: 'add-timed', entityId: LAB.id, at: 70 },
+      { type: 'add-queued', entityId: WORKER.id },
+      { type: 'add-chain', entityIds: [LAB.id, RESEARCH.id, SENTINEL.id], at: 60, catalog: CATALOG },
     );
 
-    expect(targetsOf(chain)).toEqual(['s8', 's11']);
-  });
-
-  it('should prioritize a timed or a queued step added, and nothing without the flag', () => {
-    const added = run(ARMY, { type: 'add-timed', entityId: LAB.id, at: 70, isTarget: true }, { type: 'add-queued', entityId: WORKER.id, isTarget: true });
-
-    expect(targetsOf(added)).toEqual(['s8', 's9']);
-    expect(toTargetUids(run(ARMY, { type: 'add-queued', entityId: WORKER.id }).build ?? ARMY)).toEqual([]);
+    expect(targetsOf(added)).toEqual([]);
   });
 
   it('should name a ★ by its entity, with its rank in the build when several of them are prioritized', () => {

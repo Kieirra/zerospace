@@ -4,12 +4,15 @@ import { INITIAL_EDITOR_STATE, editorReducer } from '../build-editor/build-edito
 import { toAddAction } from '../build-editor/editor-palette/editor-palette.helpers.ts';
 import { createSimulationContext, simulateBuild } from '../engine/engine.ts';
 import { getCatalog, getCatalogWithMisc, toBuild } from '../engine/engine.wiki-fixtures.ts';
+import { toTargetCommand } from '../timeline/step-menu/step-menu.helpers.ts';
+import { toTimelineItems } from '../timeline/timeline.helpers.ts';
 import { toOutcome } from './hooks/use-optimizer.helpers.ts';
 import { NO_GAIN_GENERATIONS } from './optimizer.constants.ts';
 import { toRemoval } from './optimizer.removable.ts';
 import { toTargetEnds } from './optimizer.score.ts';
 import { createIsland, endSeeding, evolve, isSeeding, toBestBuild } from './optimizer.search.ts';
 import type { Build } from '../build-order.types.ts';
+import type { EditorAction } from '../build-editor/build-editor.reducer.ts';
 
 const ROVER = 'free-corsairs/unit/corsair-rover';
 const EXALTED = 'the-legion/unit/exalted';
@@ -21,14 +24,30 @@ const SEEDS = [1, 2, 3, 4];
 const toContext = (build: Build) =>
   createSimulationContext(build, getCatalogWithMisc(build.factionId), build.mercenaryId ? getCatalog(build.mercenaryId) : null);
 
-// A click on a card of Add step with Add requirements, as in the editor.
-const click = (build: Build, entityId: string) => {
+// A click on a card of Add step with Add requirements, as in the editor: its chain added, the step of the card last.
+const add = (build: Build, entityId: string) => {
   const context = toContext(build);
   const entity = context.catalog.get(entityId);
   const action = entity && toAddAction(entity, build, context, null, true);
-  const next = action && editorReducer({ ...INITIAL_EDITOR_STATE, build }, action).build;
-  if (!next) throw new Error(`Nothing added for ${entityId}`);
-  return next;
+  const added = action && editorReducer({ ...INITIAL_EDITOR_STATE, build }, action);
+  const uid = added?.lastAddedUids.at(-1);
+  if (!added?.build || !uid) throw new Error(`Nothing added for ${entityId}`);
+  return { build: added.build, uid };
+};
+
+// Prioritize ★ of the right-click menu on a step, the rest of the selection left alone.
+const prioritize = (build: Build, uid: string) => {
+  const { uids, isTarget } = toTargetCommand(uid, new Set(toTargetUids(build)));
+  return editorReducer({ ...INITIAL_EDITOR_STATE, build }, { type: 'set-target', uids, isTarget }).build ?? build;
+};
+
+const run = (build: Build, ...actions: EditorAction[]) =>
+  actions.reduce((current, action) => editorReducer({ ...INITIAL_EDITOR_STATE, build: current }, action).build ?? current, build);
+
+// That click, then Prioritize ★ on the step of the card.
+const click = (build: Build, entityId: string) => {
+  const added = add(build, entityId);
+  return prioritize(added.build, added.uid);
 };
 
 // A worker of the page, Rework: its Optimize search, then up to GENERATIONS more with every step free.
@@ -131,5 +150,38 @@ describe('Rework with ★ targets on the real data (US-010, lot 8)', () => {
     expect(heroFirstCase.outcome.kind).toBe('gain');
     expect(endOf(heroFirstCase.after, kraegarUid)).toBeLessThan(endOf(heroCase.after, kraegarUid));
     expect(endOf(heroCase.after, firstExalted)).toBeLessThan(endOf(heroFirstCase.after, firstExalted));
+  });
+});
+
+// Kieirra 2026-11-30: Add requirements on an Exalted (an Idal Conduit and a Bestiary come first, the chain selected), the
+// Exalted in a loop until a Garrison Tower at 3:20, then Prioritize ★ on it.
+describe('A ★ on a unit in a loop, on the real data (US-010, lot 8)', () => {
+  const added = add(toBuild('the-legion', null, []), EXALTED);
+  const looped = run(
+    added.build,
+    { type: 'set-repeat', uids: [added.uid], repeat: true },
+    { type: 'add-timed', entityId: GARRISON_TOWER, at: 200 },
+  );
+  const build = prioritize(looped, added.uid);
+  const { outcome, reworked, after } = toCase(build);
+
+  it('should prioritize the right-clicked step alone, never its chain, before and after Rework', () => {
+    expect(entityIdsOf(build)).toEqual(['the-legion/building/idal-conduit', 'the-legion/building/bestiary', GARRISON_TOWER, EXALTED]);
+    expect(toTargetUids(build)).toEqual([added.uid]);
+    expect(outcome.kind).toBe('gain');
+    expect(toTargetUids(reworked)).toEqual([added.uid]);
+  });
+
+  it('should mark the step of the loop on the timeline, never its copies', () => {
+    const items = toTimelineItems(after, toContext(reworked).catalog, reworked);
+
+    expect(items.filter(({ stepUid }) => stepUid === added.uid).length).toBeGreaterThan(1);
+    expect(items.filter(({ isTarget }) => isTarget).map(({ stepUid, occurrence }) => [stepUid, occurrence])).toEqual([[added.uid, 0]]);
+  });
+
+  it('should score the ready time of the first Exalted of the loop, never of a copy', () => {
+    const first = after.orders.find(({ stepUid, occurrence }) => stepUid === added.uid && occurrence === 0);
+
+    expect(toTargetEnds(after, toTargetUids(reworked))).toEqual([first?.endAt]);
   });
 });
