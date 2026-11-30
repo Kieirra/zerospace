@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BASE, ENTITIES, context } from '../engine/engine.fixtures.ts';
-import { toAnchorInversion, toBaseDeadlines, toScore } from './optimizer.score.ts';
+import { isFrozenStartKept, toAnchorInversion, toBaseDeadlines, toFrozenStarts, toScore } from './optimizer.score.ts';
 
 const WEIGHTS = new Map([
   ['thrall', 30],
@@ -51,5 +51,20 @@ describe('Score of a run (US-010)', () => {
 
     expect(toAnchorInversion(orders({ a: 0, b: 10, c: 10 }), ['a', 'b', 'c'])).toBeUndefined();
     expect(toAnchorInversion(orders({ a: 0, b: 20, c: 15 }), ['a', 'b', 'c'])).toEqual({ uid: 'c', notBefore: 20 });
+  });
+
+  it('should refuse a frozen step started later than in the original build, whatever the start of the other steps', () => {
+    const original = [
+      { stepUid: 'copy', occurrence: 0, startAt: 200 },
+      { stepUid: 'echo', occurrence: 0, startAt: 172 },
+    ];
+    const starts = toFrozenStarts({ orders: original }, { timed: [], queued: [{ uid: 'copy', entityId: 'echo', producerUid: 'replicate', at: 200 }] });
+    const keeps = (copyStart: number | null) => isFrozenStartKept([{ stepUid: 'copy', occurrence: 0, startAt: copyStart }, { stepUid: 'echo', occurrence: 0, startAt: 250 }], starts);
+
+    expect(starts).toEqual(new Map([['copy', 200]]));
+    expect(keeps(200)).toBe(true);
+    expect(keeps(190)).toBe(true);
+    expect(keeps(245.8)).toBe(false);
+    expect(keeps(null)).toBe(false);
   });
 });

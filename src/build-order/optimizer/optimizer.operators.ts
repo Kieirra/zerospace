@@ -1,8 +1,8 @@
-import { MAX_SHIFT } from './optimizer.constants.ts';
-import { isRemovedGene } from './optimizer.genome.ts';
+import { MAX_ADDED_PRODUCERS, MAX_SHIFT } from './optimizer.constants.ts';
+import { ADDED_KEY_PREFIX, isAddedProducer, isRemovedGene } from './optimizer.genome.ts';
 import type { Problem } from './optimizer.problem.ts';
 import type { Random } from './optimizer.random.ts';
-import type { FreeGene, Gene } from './optimizer.types.ts';
+import type { AddedGene, FreeGene, Gene } from './optimizer.types.ts';
 
 type Operator = (genome: Gene[], problem: Problem, random: Random) => Gene[];
 
@@ -59,6 +59,30 @@ export const addUnit: Operator = (genome, problem, random) => {
   return insertAt(genome, { kind: 'added', entityId: random.pick(unitIds), producerUid: uid }, random);
 };
 
+// Rework (lot 9): a copy of a producer building of the build, then the units that type makes in the build after it, a
+// loop or a queue, within the limits left.
+export const addProducer: Operator = (genome, problem, random) => {
+  const { entityId, units } = random.pick(problem.additions.producerCopies);
+  const unit = random.pick(units);
+  const key = toNextKey(genome);
+  const count = unit.isLoop ? 1 : Math.min(unit.count, toRoom(genome, problem) - 1);
+  const gene: AddedGene = { kind: 'added', entityId: unit.entityId, producerUid: key, ...(unit.isLoop && { repeat: true }) };
+  let next = insertAt(genome, { kind: 'added', entityId, key }, random);
+  for (let index = 0; index < count; index += 1) {
+    const after = next.findIndex((other) => other.kind === 'added' && other.key === key) + 1;
+    next = next.toSpliced(after + random.int(next.length - after + 1), 0, gene);
+  }
+  return next;
+};
+
+// An added producer building leaves with its units.
+export const removeProducer: Operator = (genome, _problem, random) => {
+  const keys = genome.filter(isAddedProducer).map(({ key }) => key);
+  if (keys.length === 0) return genome;
+  const key = random.pick(keys);
+  return genome.filter((gene) => gene.kind !== 'added' || (gene.key !== key && gene.producerUid !== key));
+};
+
 export const removeAdded: Operator = (genome, _problem, random) => {
   const added = genome.flatMap((gene, index) => (gene.kind === 'added' ? [index] : []));
   return added.length === 0 ? genome : genome.toSpliced(random.pick(added), 1);
@@ -93,22 +117,44 @@ export const toRemovalIndexes = (genome: Gene[], problem: Pick<Problem, 'removab
 };
 
 const toOperators = (genome: Gene[], problem: Problem) => {
-  const { harvester, supplyId, producers, maxCount, maxUnitCount } = problem.additions;
+  const { harvester, supplyId, producers, producerCopies, maxCount, maxUnitCount } = problem.additions;
   const added = genome.filter((gene) => gene.kind === 'added');
   const canAdd = added.length < maxCount;
-  const units = added.filter(({ entityId }) => entityId !== harvester?.entityId && entityId !== supplyId).length;
+  const units = countAddedUnits(genome, problem);
   const harvesters = added.filter(({ entityId }) => entityId === harvester?.entityId).length;
+  const producerCount = genome.filter(isAddedProducer).length;
   const freeCount = toFreeIndexes(genome).length;
+  const canAddProducer = producerCopies.length > 0 && producerCount < MAX_ADDED_PRODUCERS && toRoom(genome, problem) >= 2;
   return [
     ...(freeCount >= 2 ? [swap] : []),
     ...(freeCount >= 1 && genome.length >= 2 ? [shift] : []),
     ...(canAdd && harvester && harvesters < harvester.room ? [addHarvester] : []),
     ...(canAdd && units < maxUnitCount && producers.length > 0 ? [addUnit] : []),
     ...(canAdd && supplyId ? [addSupply] : []),
+    ...(canAddProducer ? [addProducer] : []),
+    ...(producerCount > 0 ? [removeProducer] : []),
     ...(added.length > 0 ? [removeAdded] : []),
     ...(toRemovalIndexes(genome, problem).length > 0 ? [toggleRemoval] : []),
   ];
 };
+
+// Added units: neither a harvester, a supply building nor an added producer building.
+export const countAddedUnits = (genome: Gene[], { additions }: Pick<Problem, 'additions'>) =>
+  genome.filter(
+    (gene) =>
+      gene.kind === 'added' && !isAddedProducer(gene) && gene.entityId !== additions.harvester?.entityId && gene.entityId !== additions.supplyId,
+  ).length;
+
+// Added steps left for a producer building and its units: one for the building, the others under the cap of the units.
+const toRoom = (genome: Gene[], problem: Problem) =>
+  Math.min(
+    problem.additions.maxCount - genome.filter(({ kind }) => kind === 'added').length,
+    problem.additions.maxUnitCount - countAddedUnits(genome, problem) + 1,
+  );
+
+// '+1', '+2'…: never a uid of the build.
+const toNextKey = (genome: Gene[]) =>
+  `${ADDED_KEY_PREFIX}${Math.max(0, ...genome.filter(isAddedProducer).map(({ key }) => Number(key.slice(ADDED_KEY_PREFIX.length)))) + 1}`;
 
 const insertAt = (genome: Gene[], gene: Gene, random: Random) => genome.toSpliced(random.int(genome.length + 1), 0, gene);
 

@@ -6,7 +6,7 @@ import { MAX_SEARCH_MS, MAX_WORKERS, NO_GAIN_GENERATIONS, OPTIMIZER_TEXTS } from
 import { isFrozenStep, toGenome } from '../optimizer.genome.ts';
 import { DEFAULT_PRIORITIES } from '../optimizer.priorities.ts';
 import { toRemoval } from '../optimizer.removable.ts';
-import { REFUSED, compareFitness, isAnchorOrderKept, toBaseDeadlines, toFitness } from '../optimizer.score.ts';
+import { REFUSED, compareFitness, isAnchorOrderKept, isFrozenStartKept, toBaseDeadlines, toFitness, toFrozenStarts } from '../optimizer.score.ts';
 import { toWeights } from '../optimizer.weights.ts';
 import type { Build, BuildCatalog, QueuedStep, TimedStep } from '../../build-order.types.ts';
 import type { SimulationContext, SimulationResult } from '../../engine/engine.types.ts';
@@ -46,9 +46,10 @@ export const toPercent = ({ elapsedMs, noGain }: { elapsedMs: number; noGain: nu
   Math.min(99, Math.round(Math.max(elapsedMs / MAX_SEARCH_MS, noGain / NO_GAIN_GENERATIONS) * 100));
 
 // Never trusts the workers: each build is simulated again here, the best one applies only when it scores higher than
-// the original, without error, done by the original Done, without a base later than in the original and with its
-// anchors in their original order (Rework has none, and may remove a duplicate producer building, or with ★ targets a
-// step none of them needs). The score of the search: the priorities' weights, the last ★ target first (lot 8).
+// the original, without error, done by the original Done, without a base later than in the original, without a frozen
+// step started later and with its anchors in their original order (Rework has none, and may remove a duplicate producer
+// building, or with ★ targets a step none of them needs). The score of the search: the priorities' weights, the last ★
+// target first (lot 8).
 export const toOutcome = (
   original: Build,
   builds: Build[],
@@ -61,7 +62,8 @@ export const toOutcome = (
   const weights = toWeights(context, priorities);
   const baseDeadlines = toBaseDeadlines(before, context.catalog);
   const targetUids = toTargetUids(original);
-  const { anchorUids } = toGenome(original, before, context, mode);
+  const { anchorUids, frozen } = toGenome(original, before, context, mode);
+  const frozenStarts = toFrozenStarts(before, frozen);
   const removal = toRemoval(original, context, mode);
   const fitnessOf = (result: SimulationResult) =>
     toFitness(
@@ -76,7 +78,8 @@ export const toOutcome = (
     .filter((build) => keepsOriginalSteps(original, build, removal))
     .map((build) => {
       const result = simulateBuild(build, context);
-      return { build, result, fitness: isAnchorOrderKept(result.orders, anchorUids) ? fitnessOf(result) : REFUSED };
+      const isKept = isAnchorOrderKept(result.orders, anchorUids) && isFrozenStartKept(result.orders, frozenStarts);
+      return { build, result, fitness: isKept ? fitnessOf(result) : REFUSED };
     })
     .reduce<Candidate | undefined>((kept, next) => (kept && compareFitness(kept.fitness, next.fitness) >= 0 ? kept : next), undefined);
   const common = { mode, doneBefore: horizon, isSupplyChecked: context.isSupplyChecked };

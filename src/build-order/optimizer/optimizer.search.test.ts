@@ -9,6 +9,9 @@ const search = (seed: number, generations: number) => {
   const island = createIsland({ build: OPENING, context }, seed);
   return { island, progress: evolve(island, generations) };
 };
+// Searched when the module loads: the search stays out of the 5 s of `it`.
+const tenGenerations = search(1, 10);
+const [sameSeed, sameSeedAgain] = [search(5, 8), search(5, 8)];
 
 describe('Search of an island (US-010)', () => {
   it('should start from the original build and mutants of it', () => {
@@ -20,7 +23,7 @@ describe('Search of an island (US-010)', () => {
   });
 
   it('should never lose its best score, and count the generations without gain', () => {
-    const { island, progress } = search(1, 10);
+    const { island, progress } = tenGenerations;
     const original = createIsland({ build: OPENING, context }, 1).best.score;
 
     expect(progress.generation).toBe(10);
@@ -30,7 +33,7 @@ describe('Search of an island (US-010)', () => {
   });
 
   it('should start the anchors of the original build in their original order', () => {
-    const { island } = search(1, 10);
+    const { island } = tenGenerations;
     const { steps } = simulateBuild(toBestBuild(island).build, context);
     const starts = island.problem.anchorUids.map((uid) => steps.find(({ stepUid }) => stepUid === uid)?.startAt ?? Infinity);
 
@@ -39,7 +42,7 @@ describe('Search of an island (US-010)', () => {
   });
 
   it('should give the same build for the same seed', () => {
-    expect(toBestBuild(search(5, 8).island)).toEqual(toBestBuild(search(5, 8).island));
+    expect(toBestBuild(sameSeed.island)).toEqual(toBestBuild(sameSeedAgain.island));
   });
 
   it('should stop after the generations without gain or the time budget', () => {

@@ -10,14 +10,16 @@ import { toTargetUids } from '../build-editor/build-editor.targets.ts';
 import { MAX_ADDED_STEPS, MAX_TARGET_ADDED_STEPS } from './optimizer.constants.ts';
 import { isSupplyBuilding, toGenome } from './optimizer.genome.ts';
 import { DEFAULT_PRIORITIES } from './optimizer.priorities.ts';
+import { toProducerCopies } from './optimizer.producers.ts';
 import { toRemoval } from './optimizer.removable.ts';
-import { toBaseDeadlines } from './optimizer.score.ts';
+import { toBaseDeadlines, toFrozenStarts } from './optimizer.score.ts';
 import { toWeights } from './optimizer.weights.ts';
 import type { Build, BuildEntity } from '../build-order.types.ts';
 import type { SimulationContext, SimulationResult } from '../engine/engine.types.ts';
 import type { GenomeBase } from './optimizer.genome.ts';
 import type { PriorityId } from './optimizer.priorities.ts';
-import type { BaseDeadlines } from './optimizer.score.ts';
+import type { ProducerCopy } from './optimizer.producers.ts';
+import type { BaseDeadlines, FrozenStarts } from './optimizer.score.ts';
 import type { Gene, OptimizerMode } from './optimizer.types.ts';
 
 // What the optimizer may add (US-010).
@@ -33,6 +35,8 @@ export interface Additions {
   // Producers of the build (bases and mercenary buildings aside), with the units each one may add: the one it makes
   // most, else every unit it can make whose requirements are in the build.
   producers: { uid: string; unitIds: string[] }[];
+  // Rework (lot 9): producer buildings of the build it may copy, MAX_ADDED_PRODUCERS copies at most; none with Optimize.
+  producerCopies: ProducerCopy[];
 }
 
 // Everything a search computes once on the original build.
@@ -42,6 +46,8 @@ export interface Problem extends GenomeBase {
   weights: ReadonlyMap<string, number>;
   // A candidate never has a base ready later than the original build.
   baseDeadlines: BaseDeadlines;
+  // A candidate never starts a frozen step later than the original build.
+  frozenStarts: FrozenStarts;
   // Original genes, in the order the original simulation starts them.
   genome: Gene[];
   // Uids of the anchors in that order: a candidate never starts them in another one.
@@ -67,19 +73,23 @@ export const toProblem = (
   const targetUids = toTargetUids(build);
   const room = MAX_STEPS - build.timed.length - build.queued.length;
   const maxUnitCount = Math.max(0, Math.min(MAX_ADDED_STEPS, room));
+  const genome = toGenome(build, result, context, mode);
   return {
     base: build,
     context,
+    mode,
     horizon: result.endTime,
     weights: toWeights(context, priorities),
     baseDeadlines: toBaseDeadlines(result, context.catalog),
-    ...toGenome(build, result, context, mode),
+    frozenStarts: toFrozenStarts(result, genome.frozen),
+    ...genome,
     additions: {
       maxCount: mode === 'rework' && targetUids.length > 0 ? Math.max(0, Math.min(MAX_TARGET_ADDED_STEPS, room)) : maxUnitCount,
       maxUnitCount,
       harvester: toHarvesterAddition(build, context),
       supplyId: toSupplyId(build, context),
       producers: toProducers(build, result, context),
+      producerCopies: mode === 'rework' ? toProducerCopies(build, result, context) : [],
     },
     ...toRemoval(build, context, mode),
     targetUids,

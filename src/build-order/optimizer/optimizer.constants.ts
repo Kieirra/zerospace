@@ -18,6 +18,8 @@ export const MAX_ADDED_STEPS = 12;
 // Rework with ★ targets (lot 8): the harvesters and supply buildings may go past MAX_ADDED_STEPS, up to this count of
 // added steps, the units staying under MAX_ADDED_STEPS (a build of a few targets starts almost empty).
 export const MAX_TARGET_ADDED_STEPS = 30;
+// Rework (lot 9): copies of a producer building of the build it may add, within the count of added steps.
+export const MAX_ADDED_PRODUCERS = 3;
 
 // Search budget: every worker stops once the best score of all of them has not risen for this many generations of the
 // furthest one, or after this time (Kieirra 2026-11-29).
@@ -61,7 +63,7 @@ export const OPTIMIZER_TEXTS = {
   rework: 'Rework',
   reworkTooltip: [
     'Runs a genetic algorithm that tries many variants of your build, and this one may change your build order.',
-    'Steps can swap places, harvesters and supply buildings are added where they help, and an extra production building can be removed when the economy cannot keep it busy. Talents and Misc steps never move.',
+    'Steps can swap places, harvesters, supply buildings and extra production buildings are added where they help, and an extra production building can be removed when the economy cannot keep it busy. Talents and Misc steps never move.',
     'It follows the priorities set in the Rework menu. Steps you mark with ★ from their right click menu come out first.',
     'Undo brings your build back.',
   ],
@@ -99,6 +101,8 @@ export const OPTIMIZER_TEXTS = {
   movedCount: '{count} moved',
   removedCount: '{count} removed',
   addedCount: '{count} added',
+  // Lot 9: the copies of a production building in a build.
+  buildingCount: '×{count}',
   missing: '-',
   undo: 'Undo',
   close: 'Close',

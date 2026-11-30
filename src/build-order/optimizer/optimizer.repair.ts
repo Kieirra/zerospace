@@ -2,7 +2,8 @@ import { isBuildingCategory, toStepKind } from '../build-order.helpers.ts';
 import { BASE_UID } from '../build-order.types.ts';
 import { toRequirementGroups } from '../engine/engine.analysis.ts';
 import { getResearchLocation } from '../engine/engine.research-location.ts';
-import { isRemovedGene, toGeneStep } from './optimizer.genome.ts';
+import { MAX_ADDED_PRODUCERS } from './optimizer.constants.ts';
+import { isAddedKey, isAddedProducer, isRemovedGene, toGeneStep } from './optimizer.genome.ts';
 import type { BuildEntity } from '../build-order.types.ts';
 import type { Problem } from './optimizer.problem.ts';
 import type { Gene } from './optimizer.types.ts';
@@ -10,7 +11,8 @@ import type { Gene } from './optimizer.types.ts';
 // Before each simulation (US-010): the added steps over their limits leave, each step goes after what it needs (its
 // producer, requirements, research location, merge inputs), and a supply building comes before the unit that would pass
 // the cap. A chained step waiting for something placed after it would hold the whole chain. Only the free genes move:
-// the anchors keep their order. With Rework, an entity keeps one step at least.
+// the anchors keep their order. With Rework, an entity keeps one step at least, and an added producer building without a
+// unit leaves (lot 9).
 export const repair = (genome: Gene[], problem: Problem) => {
   const ordered = orderByNeeds(dropExcess(withOneLeft(genome, problem), problem), problem);
   return problem.supply ? withSupply(ordered, problem) : ordered;
@@ -41,23 +43,41 @@ const withOneLeft = (genome: Gene[], problem: Problem) => {
   });
 };
 
-// An added unit pinned on a removed building leaves too. The units count against their own limit.
-const dropExcess = (genome: Gene[], { additions }: Problem) => {
+// An added unit pinned on a removed building or on an added producer building past MAX_ADDED_PRODUCERS leaves too, as
+// does a copy of a building Rework removes a step of, with its units: removing one and copying it brings nothing. The
+// units count against their own limit; an added producer building left without a unit leaves last.
+const dropExcess = (genome: Gene[], { additions, steps }: Problem) => {
   let added = 0;
   let harvesters = 0;
   let units = 0;
   const removedUids = new Set(genome.flatMap((gene) => (gene.kind === 'free' && isRemovedGene(gene) ? [gene.uid] : [])));
-  return genome.filter((gene) => {
+  const producerKeys = genome.filter(isAddedProducer).map(({ key }) => key);
+  for (const key of producerKeys.slice(MAX_ADDED_PRODUCERS)) removedUids.add(key);
+  const removedIds = new Set([...removedUids].map((uid) => steps.get(uid)?.step.entityId));
+  for (const { entityId, key } of genome.filter(isAddedProducer)) if (removedIds.has(entityId)) removedUids.add(key);
+  const kept = genome.filter((gene) => {
     if (gene.kind !== 'added') return true;
     if (gene.producerUid !== undefined && removedUids.has(gene.producerUid)) return false;
+    if (gene.key !== undefined && removedUids.has(gene.key)) return false;
     const isHarvester = gene.entityId === additions.harvester?.entityId;
-    const isUnit = !isHarvester && gene.entityId !== additions.supplyId;
+    const isUnit = !isHarvester && gene.entityId !== additions.supplyId && gene.key === undefined;
     if (added >= additions.maxCount || (isHarvester && harvesters >= (additions.harvester?.room ?? 0))) return false;
     if (isUnit && units >= additions.maxUnitCount) return false;
     added += 1;
     if (isHarvester) harvesters += 1;
     if (isUnit) units += 1;
     return true;
+  });
+  return withoutIdleProducers(kept);
+};
+
+// An added producer building no unit is pinned on, and the units pinned on an added producer building gone.
+const withoutIdleProducers = (genome: Gene[]) => {
+  const pinned = new Set(genome.flatMap((gene) => (gene.kind === 'added' && gene.producerUid !== undefined ? [gene.producerUid] : [])));
+  const placed = new Set(genome.filter(isAddedProducer).map(({ key }) => key));
+  return genome.filter((gene) => {
+    if (isAddedProducer(gene)) return pinned.has(gene.key);
+    return gene.kind !== 'added' || gene.producerUid === undefined || !isAddedKey(gene.producerUid) || placed.has(gene.producerUid);
   });
 };
 

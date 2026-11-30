@@ -9,7 +9,17 @@ export type OptimizerMode = 'optimize' | 'rework';
 // Rework, every step of it), or a step the optimizer adds. A removed gene (Rework) stays in the genome, out of the build.
 export type Gene = { kind: 'anchor'; uid: string } | FreeGene;
 
-export type FreeGene = { kind: 'free'; uid: string; isRemoved?: boolean } | { kind: 'added'; entityId: string; producerUid?: string };
+export type FreeGene = { kind: 'free'; uid: string; isRemoved?: boolean } | AddedGene;
+
+// A step the optimizer adds. Rework (lot 9): a copy of a producer building of the build carries a `key` (`+1`, `+2`…),
+// the units added on it are pinned on that key (`producerUid`), a loop with `repeat`; the decoding gives the key its uid.
+export interface AddedGene {
+  kind: 'added';
+  entityId: string;
+  producerUid?: string;
+  key?: string;
+  repeat?: true;
+}
 
 export interface OptimizerInput {
   build: Build;

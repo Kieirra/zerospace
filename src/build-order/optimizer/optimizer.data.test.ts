@@ -81,7 +81,10 @@ describe('Optimize on the real data (US-010)', () => {
   const original = simulateBuild(opening, context);
   const horizon = original.endTime;
   const weights = toWeights(context);
+  // Searched when the module loads, like the other data tests: the search stays out of the 5 s of `it`.
   const optimized = optimizeOnce(opening, 1, 30);
+  const again = optimizeOnce(opening, 1, 30);
+  const expanded = optimizeOnce(expand, 1, 30);
   const result = simulateBuild(optimized, context);
 
   it('should give a build that scores at least as well, done by the original Done, without error', () => {
@@ -101,12 +104,10 @@ describe('Optimize on the real data (US-010)', () => {
   });
 
   it('should give the same build twice with the same seed', () => {
-    expect(optimizeOnce(opening, 1, 30)).toEqual(optimized);
+    expect(again).toEqual(optimized);
   });
 
   it('should never have a base of the original build ready later', () => {
-    const expanded = optimizeOnce(expand, 1, 30);
-
     expect(isAnyBaseLater(opening, optimized)).toBe(false);
     expect(toBaseDeadlines(simulateBuild(expand, context), context.catalog).get('the-legion/building/garrison-tower')).toHaveLength(1);
     expect(isAnyBaseLater(expand, expanded)).toBe(false);

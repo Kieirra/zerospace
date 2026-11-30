@@ -107,7 +107,8 @@ describe('Rework on the real data (US-010, lot 6)', () => {
 
     expect(startOf(reworked, context, OUTPOST)).toBeLessThan(startOf(reworked, context, CITADEL));
     expect(startOf(optimized, context, OUTPOST)).toBeGreaterThanOrEqual(startOf(optimized, context, CITADEL));
-    expect(outcome.reworked?.movedUids).toContain('b4');
+    // The fewest moves count the outpost or the Citadel, the one Rework moved further (a 2nd Barracks shifts the Citadel, lot 9).
+    expect(outcome.reworked?.movedUids).toEqual(expect.arrayContaining([expect.stringMatching(/^b[34]$/)]));
   });
 
   it('should remove a Bestiary the Flux cannot keep busy, keeping the other two', () => {

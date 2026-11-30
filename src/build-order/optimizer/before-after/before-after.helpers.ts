@@ -4,6 +4,7 @@ import { toRequirementGroups } from '../../engine/engine.analysis.ts';
 import { fill } from '../hooks/use-optimizer.helpers.ts';
 import { MAX_BEFORE_AFTER_ROWS, OPTIMIZER_TEXTS } from '../optimizer.constants.ts';
 import { isSupplyBuilding } from '../optimizer.genome.ts';
+import { isCopyableBuilding, isProducedUnit } from '../optimizer.producers.ts';
 import { isUnitLike } from '../optimizer.weights.ts';
 import type { BuildEntity } from '../../build-order.types.ts';
 import type { OrderTiming, SimulationContext, SimulationResult } from '../../engine/engine.types.ts';
@@ -35,8 +36,9 @@ export interface ComparedRun extends Pick<SimulationResult, 'endTime'> {
 type ComparisonContext = Pick<SimulationContext, 'catalog' | 'rules' | 'values' | 'startingBuildingId'>;
 
 // The build before a run and the one applied (US-010, lot 7). The n-th ready order of an entity faces the n-th one, never
-// by uid: Rework moves and removes steps. Only the rows that change, by priority: Done, the bases, the heroes, the first
-// of each unit type (deepest tech first), the counts at 1/3 and 2/3 of the original Done, the first of each tech building.
+// by uid: Rework moves and removes steps. Only the rows that change, by priority: Done, the copies of each production
+// building (lot 9), the bases, the heroes, the first of each unit type (deepest tech first), the counts at 1/3 and 2/3 of
+// the original Done, the first of each tech building.
 // The ★ come first, in their order (lot 8), one row each, never cut, counted in the cap.
 export const toBeforeAfter = (
   { mode, reworked }: Pick<OptimizeOutcome, 'mode' | 'reworked'>,
@@ -107,8 +109,12 @@ const toChangedRows = (before: ComparedRun, after: ComparedRun, context: Compari
   const requiredIds = toRequiredIds(context);
   const counted = [toMostNumerous(units, readyBefore), ...entities.filter(({ category }) => category === 'harvester')];
   const markers = toMarkers(before.endTime);
+  const producerIds = toProducerIds(context);
   return [
     toTimeRow(OPTIMIZER_TEXTS.doneRow, before.endTime, after.endTime),
+    ...entities
+      .filter((entity) => producerIds.has(entity.id) && isCopyableBuilding(entity))
+      .map((entity) => toBuildingCountRow(entity, readyBefore.get(entity.id)?.length ?? 0, readyAfter.get(entity.id)?.length ?? 0)),
     ...entities.filter(({ economy }) => economy?.kind === 'hexite-base').flatMap(toRankRows),
     ...entities.filter(({ category }) => category === 'hero').flatMap(toRankRows),
     ...units.toSorted((a, b) => (techDepths.get(b.id) ?? 0) - (techDepths.get(a.id) ?? 0)).map(toFirstRow),
@@ -156,6 +162,21 @@ const toCountRow = (
     sense: (total !== 0 ? total : (deltas.at(-1) ?? 0)) > 0 ? 'better' : 'worse',
   };
 };
+
+// Copies of a production building: 'Bestiary', '×1', '×2', more is better (lot 9).
+const toBuildingCountRow = (entity: BuildEntity, before: number, after: number): BeforeAfterRow | null =>
+  before === after
+    ? null
+    : {
+        label: entity.name,
+        before: fill(OPTIMIZER_TEXTS.buildingCount, { count: before }),
+        after: fill(OPTIMIZER_TEXTS.buildingCount, { count: after }),
+        sense: after > before ? 'better' : 'worse',
+      };
+
+// Buildings that make a unit or a recruit.
+const toProducerIds = ({ catalog }: ComparisonContext) =>
+  new Set([...catalog.values()].filter(isProducedUnit).flatMap(({ producedBy }) => producedBy));
 
 // 1/3 and 2/3 of the original Done, to the minute; one when both round alike, none at 0:00.
 const toMarkers = (endTime: number) =>

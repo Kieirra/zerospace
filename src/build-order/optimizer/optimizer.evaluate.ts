@@ -1,10 +1,10 @@
-import { withOptional } from '../build-editor/build-editor.helpers.ts';
+import { toAllSteps, withOptional } from '../build-editor/build-editor.helpers.ts';
 import { sortTimed } from '../build-editor/build-editor.timed.ts';
 import { simulateForScore } from '../engine/engine.fitness.ts';
 import { MAX_ORDER_FIXES } from './optimizer.constants.ts';
-import { toCandidateBuild, toExportedBuild } from './optimizer.genome.ts';
-import { REFUSED, compareFitness, isAnchorOrderKept, toAnchorInversion, toFitness } from './optimizer.score.ts';
-import type { Build } from '../build-order.types.ts';
+import { isSupplyBuilding, toCandidateBuild, toExportedBuild } from './optimizer.genome.ts';
+import { REFUSED, compareFitness, isAnchorOrderKept, isFrozenStartKept, toAnchorInversion, toFitness } from './optimizer.score.ts';
+import type { Build, TimedStep } from '../build-order.types.ts';
 import type { FitnessRun } from '../engine/engine.fitness.ts';
 import type { Problem } from './optimizer.problem.ts';
 import type { Fitness } from './optimizer.score.ts';
@@ -36,9 +36,9 @@ const withAnchorOrder = (exported: Build, problem: Problem) => {
   return { build, run };
 };
 
-// An anchor started before the one ahead of it in the original build refuses the build.
+// An anchor started before the one ahead of it in the original build, or a frozen step started later, refuses the build.
 const toRunFitness = (run: FitnessRun, problem: Problem) =>
-  isAnchorOrderKept(run.orders, problem.anchorUids)
+  isAnchorOrderKept(run.orders, problem.anchorUids) && isFrozenStartKept(run.orders, problem.frozenStarts)
     ? toFitness(run, problem.horizon, problem.weights, problem.baseDeadlines, problem.targetUids)
     : REFUSED;
 
@@ -65,5 +65,67 @@ export const toFinishedBuild = (build: Build, problem: Problem): { build: Build 
   }
   return { build: finished, ...fitness };
 };
+
+// Optimize and Rework (lot 9): an added supply building leaves when the build scores as well without it, the latest one first: the
+// cap was never reached before the end without it. With Hexite to spare it costs the score nothing, so the search kept
+// it by chance. Failing that, it leaves when the last supply building of the build of its entity clicked after it takes
+// its time: the search had moved that one late and added a copy in its place.
+export const withoutUselessSupply = (finished: { build: Build } & Fitness, problem: Problem): { build: Build } & Fitness => {
+  const originalUids = new Set(toAllSteps(problem.base).map(({ uid }) => uid));
+  const isAddedSupply = ({ uid, entityId }: TimedStep) => {
+    const entity = problem.context.catalog.get(entityId);
+    return !originalUids.has(uid) && entity !== undefined && isSupplyBuilding(entity);
+  };
+  let best = finished;
+  for (const added of finished.build.timed.filter(isAddedSupply).toSorted((a, b) => b.at - a.at)) {
+    const without = best.build.timed.filter(({ uid }) => uid !== added.uid);
+    const later = without.findLast(({ uid, entityId, at }) => originalUids.has(uid) && entityId === added.entityId && at > added.at);
+    const candidates = [without, ...(later ? [sortTimed(without.map((step) => (step === later ? { ...step, at: added.at } : step)))] : [])];
+    for (const timed of candidates) {
+      const build = { ...best.build, timed };
+      const fitness = scoreBuild(build, problem);
+      if (compareFitness(fitness, best) < 0) continue;
+      best = { build, ...fitness };
+      break;
+    }
+  }
+  return best;
+};
+
+// Rework (Kieirra 2026-11-30): queuing a unit costs nothing, so its time `at` stays only for a real delay, when the
+// simulation changes without it: each entity starts and ends its orders at the same times (two units of an entity may
+// trade places), with the same score and ★. The buildings and researches keep their click, as soon as it is possible;
+// the loops have no time already (`toCandidateBuild`, `withoutLoopTimes`).
+export const withCleanClickTimes = (best: { build: Build } & Fitness, problem: Problem): { build: Build } & Fitness => {
+  const reference = toOrderTimes(simulate(best.build, problem).orders);
+  let { build } = best;
+  // A time that leaves may free another one: again until nothing changes.
+  let isChanged = true;
+  while (isChanged) {
+    isChanged = false;
+    for (const { uid, at } of build.queued) {
+      if (at === undefined || !isMoved(uid, problem)) continue;
+      const candidate = { ...build, queued: build.queued.map((step) => (step.uid === uid ? withOptional(step, 'at', undefined) : step)) };
+      const run = simulate(candidate, problem);
+      if (toOrderTimes(run.orders) !== reference || compareFitness(toRunFitness(run, problem), best) !== 0) continue;
+      build = candidate;
+      isChanged = true;
+    }
+  }
+  return { ...best, build };
+};
+
+// Rework: a loop of the best build of the Optimize search loses its time, as in `toCandidateBuild`.
+export const withoutLoopTimes = (build: Build): Build => ({
+  ...build,
+  queued: build.queued.map((step) => (step.repeat ? withOptional(step, 'at', undefined) : step)),
+});
+
+// Start and end of every order by entity, the time `at` of no step.
+const toOrderTimes = (orders: FitnessRun['orders']) =>
+  orders
+    .map(({ entityId, startAt, endAt }) => `${entityId}:${startAt}-${endAt}`)
+    .toSorted()
+    .join('|');
 
 const isMoved = (uid: string, problem: Problem) => !problem.frozen.queued.some((step) => step.uid === uid);

@@ -1,4 +1,4 @@
-import type { BuildCatalog } from '../build-order.types.ts';
+import type { Build, BuildCatalog } from '../build-order.types.ts';
 import type { FitnessOrder, FitnessRun } from '../engine/engine.fitness.ts';
 
 // What the score reads of a run: `simulateForScore` or a `simulateBuild` result (US-010).
@@ -104,6 +104,26 @@ export const toAnchorInversion = (orders: StartedOrder[], anchorUids: readonly s
   }
   return undefined;
 };
+
+// Start of each frozen step of the original build that has an order (a Replicate copy), seconds.
+export type FrozenStarts = ReadonlyMap<string, number>;
+
+export const toFrozenStarts = (original: { orders: StartedOrder[] }, frozen: Pick<Build, 'timed' | 'queued'>): FrozenStarts => {
+  const uids = new Set([...frozen.timed, ...frozen.queued].map(({ uid }) => uid));
+  return new Map(
+    original.orders.flatMap(({ stepUid, occurrence, startAt }): [string, number][] =>
+      occurrence === 0 && startAt !== null && uids.has(stepUid) ? [[stepUid, startAt]] : [],
+    ),
+  );
+};
+
+// A frozen step never starts later than in the original build (Kieirra 2026-11-30): a Replicate copy keeps its time, yet
+// waits for its target and, with the strict reservation, behind a step short of Hexite or Flux.
+export const isFrozenStartKept = (orders: StartedOrder[], frozenStarts: FrozenStarts) =>
+  orders.every(({ stepUid, occurrence, startAt }) => {
+    const deadline = occurrence === 0 ? frozenStarts.get(stepUid) : undefined;
+    return deadline === undefined || (startAt !== null && startAt <= deadline);
+  });
 
 // Never ready: Infinity.
 const toReadyTimes = (run: Pick<ScoredRun, 'orders'>, entityId: string) =>

@@ -283,6 +283,8 @@ undo (US-010). No setting, no preview.
   the cheapest supply building of the faction when the supply is checked, and units on a producer of the build (the
   unit it makes most, else one it can make), anywhere, never reordering the steps of the build. Never a base, another
   building, a recruit nor a hero.
+- Supply buildings it added: once the search ends, the same rule as Rework (see Rework) takes out the ones the build
+  never needs.
 - A genetic search (after EvolutionChamber and SCFusion) runs in Web Workers, one core left to the page and 4 workers
   at most, each from its own seed: the hash of the link plus its index. The same build gives the same result.
 - A candidate is the steps of the build in their order, the harvesters, supply buildings and added steps placed among
@@ -329,11 +331,28 @@ back (US-010, lot 6).
 - What moves: every step of the build, in any order (a mercenary building may come ahead of the Barracks), each after
   what it needs (producer, requirements, research location, merge inputs). The talents and events (Misc), the
   Replicate copies and the steps of unknown duration keep their time, as with Optimize.
-- What it may add: the same steps as Optimize, 12 at most.
+- What it may add: the same steps as Optimize, 12 at most, and up to 3 copies of a producer building of the build
+  within that count (lot 9, `MAX_ADDED_PRODUCERS`). A copy is a building of the build that makes a unit of the build
+  (a Bestiary looping Exalted, a mercenary building with its recruits), never a base, a supply building, a building that
+  is a unit nor a building the build does not hold yet. Each copy gets the units that type makes in the build, in their
+  form: one loop when the build loops that unit, else as many units as a building of that type makes in the build. A
+  copy of a building that makes a Flux unit spends the Flux that piles up; a lack of Flux stays the harvesters' job.
+  One mutation adds a copy with its units, another removes a copy with its units; the repair places a copy after its
+  requirements and its units after it, the supply as for any unit, and removes a copy left without a unit. With ★,
+  the copies count in the 30 added steps. Optimize never adds one.
+- Supply buildings it added (Optimize too, Kieirra 2026-11-30): once the search ends, an added supply building leaves when the build scores as well
+  without it, the latest one first (the cap was never reached before the end without it), or when the last supply
+  building of the build of its entity clicked after it can take its time instead. With Hexite to spare an added supply
+  building costs the score nothing, so the search used to keep some by chance, the more with ★ (30 added steps).
 - What it may remove: a copy of a producer building the build holds more than once (a third Bestiary the Flux cannot
   keep busy), never the last copy, never a base, never a building a step is pinned on, never a building a
   transformation of the build applies to (which copy it transforms is the engine's choice). Units, researches, heroes
-  and bases never leave. With ★ targets, also any step no target needs (see Targets and priorities).
+  and bases never leave. With ★ targets, also any step no target needs (see Targets and priorities). A copy of a
+  building it removes a step of leaves with its units: removing one and copying it brings nothing (lot 9).
+- Click times (Kieirra 2026-11-30): queuing a unit costs nothing, so a unit in a loop never gets a time `at`, and a
+  unit in a queue keeps one only for a real delay, when the simulation changes without it. Buildings and researches
+  keep their click as soon as it is possible. Once cleaned, the simulation is exactly the one of the best build found
+  (same start and end of every order, same score).
 - Score, horizon, bases never later and budget: those of Optimize, without its order of the steps.
 - Never below Optimize: each worker first runs the search of Optimize from the same seed, until it stalls for 15
   generations or half the time budget (`SEEDING_SHARE`); its best build is kept, and the search goes on from it and
@@ -346,18 +365,27 @@ back (US-010, lot 6).
   `Rework failed. Build unchanged.` when a worker fails.
 - Same overlay under `Reworking… n %`, Stop, Escape, minimum duration and reasons to be off as Optimize; both buttons
   are off while either searches. Same tooltip as Optimize, its text understood alone
-  (`OPTIMIZER_TEXTS.reworkTooltip`).
+  (`OPTIMIZER_TEXTS.reworkTooltip`): `… harvesters, supply buildings and extra production buildings are added where they
+  help …`.
 - Measured (vitest, Node, 4 islands one generation each in turn, time of the longest one): Legion opening 3.1 s, score
   14316 → 20935 (Optimize 20771), 7 moved; expand 6.0 s, 63267 → 93402 (Optimize 91215), 12 moved; two heroes then an
   expand 4.6 s, 48002 → 82685 (Optimize 81147), 11 moved.
+- Measured with the copies (lot 9, vitest, Node, 4 seeds, 25 generations a phase, longest search): one Bestiary looping
+  Exalted until an expand at 7:00, Done 8:00 → 6:01, a 2nd Bestiary looping Exalted and one Idal Conduit it needs,
+  Exalted at 3:00 / 5:00 from 3 / 8 to 7 / 15, 2.3 s; one Barracks looping Dark Disciples on 6 Legion Labourers, a 2nd
+  Barracks looping them, 6 → 9 Dark Disciples, Flux at the end 930 → 317, 2.9 s; one Bestiary looping Mammoths on 2
+  Legion Labourers, no Bestiary added, 2.4 s. The builds of `optimizer.rework.data.test.ts`: 2.0 s (a 2nd Barracks with
+  its Thralls ahead of the outpost) and 1.3 s, as before.
 
 ## Before / After
 
 A card compares the build before an Optimize or a Rework that changed it with the build applied (US-010, lot 7,
 `optimizer/before-after/`). It opens by itself at the end of the run, under the buttons, right edges aligned.
 
-- Header: the button run, then `12 moved · 1 removed · 2 added`, a count at 0 left out.
-- Rows, by priority: the ★ targets (lot 8); `Done`; each base (`Garrison Tower`, then `Garrison Tower #2`); each hero; the first of each unit
+- Header: the button run, then `12 moved · 1 removed · 2 added`, a count at 0 left out; a building Rework added counts
+  in `added`.
+- Rows, by priority: the ★ targets (lot 8); `Done`; the copies of each production building when their count changes
+  (`Bestiary` `×1` `×2`, lot 9: more in green, fewer in orange); each base (`Garrison Tower`, then `Garrison Tower #2`); each hero; the first of each unit
   type (`1st Exalted`), deepest tech first; the units ready at 1/3 and 2/3 of the original Done, to the minute
   (`Exalted at 4:00 / 8:00`), for the unit with the most ready at the end of the original build and for the harvesters;
   the first of each tech building (one another entity requires), bases, supply buildings and harvesters aside.
