@@ -40,7 +40,15 @@ export const resolveBuildLink = (link: BuildLink, factionCatalog: SideCatalog, m
     const entity = timedEntities[index];
     if (uid === undefined || !entity) return [];
     const producerUid = entity.category === 'transformation' ? toProducerUid(step.producerIndex) : undefined;
-    return [{ uid, entityId: entity.id, at: clampAt(step.at), ...(producerUid === undefined ? {} : { producerUid }) }];
+    return [
+      {
+        uid,
+        entityId: entity.id,
+        at: clampAt(step.at),
+        ...(producerUid === undefined ? {} : { producerUid }),
+        ...(step.targetRank === undefined ? {} : { targetRank: step.targetRank }),
+      },
+    ];
   });
   const queued = link.queued.flatMap((step, index): QueuedStep[] => {
     const entity = queuedEntities[index];
@@ -57,6 +65,7 @@ export const resolveBuildLink = (link: BuildLink, factionCatalog: SideCatalog, m
         ...(producerUid === undefined ? {} : { producerUid }),
         ...(at === undefined ? {} : { at }),
         ...(repeat && { repeat: true as const }),
+        ...(step.targetRank === undefined ? {} : { targetRank: step.targetRank }),
       },
     ];
   });

@@ -41,6 +41,8 @@ export interface TimelineItem {
   // Never taken by a building: where its never-starts mark begins (end of construction of its lane, else 0).
   neverStartsFrom: number;
   hasError: boolean;
+  // The step is a ★ target (US-010, lot 8): a small star on its mark.
+  isTarget?: true;
   row: number;
 }
 

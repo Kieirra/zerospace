@@ -167,7 +167,8 @@ A Replicate copy is the queued tuple of its target with the producer `-2` (`[ref
 
 ## Editor
 
-- Header: title and author; faction, mercenary (always one) and setup hero; Undo, Redo, **↺ Reset** (empties the build, Undo in its
+- Header: title and author (the browser tab, and so a bookmark, reads `{title} · Theorycraft`, `Theorycraft` without a
+  title; the page served keeps `Theorycraft`); faction, mercenary (always one) and setup hero; Undo, Redo, **↺ Reset** (empties the build, Undo in its
   toast), **Copy as BO** and **⤴ Share** (copies the link).
 - **Copy as BO** (off on an empty build) copies the build as a ```bo block to paste in a guide, the reverse of the guide
   import: a step clicked one second after the start of the item before it joins its group (`+`), or the trigger
@@ -332,7 +333,7 @@ back (US-010, lot 6).
 - What it may remove: a copy of a producer building the build holds more than once (a third Bestiary the Flux cannot
   keep busy), never the last copy, never a base, never a building a step is pinned on, never a building a
   transformation of the build applies to (which copy it transforms is the engine's choice). Units, researches, heroes
-  and bases never leave.
+  and bases never leave. With ★ targets, also any step no target needs (see Targets and priorities).
 - Score, horizon, bases never later and budget: those of Optimize, without its order of the steps.
 - Never below Optimize: each worker first runs the search of Optimize from the same seed, until it stalls for 15
   generations or half the time budget (`SEEDING_SHARE`); its best build is kept, and the search goes on from it and
@@ -356,7 +357,7 @@ A card compares the build before an Optimize or a Rework that changed it with th
 `optimizer/before-after/`). It opens by itself at the end of the run, under the buttons, right edges aligned.
 
 - Header: the button run, then `12 moved · 1 removed · 2 added`, a count at 0 left out.
-- Rows, by priority: `Done`; each base (`Garrison Tower`, then `Garrison Tower #2`); each hero; the first of each unit
+- Rows, by priority: the ★ targets (lot 8); `Done`; each base (`Garrison Tower`, then `Garrison Tower #2`); each hero; the first of each unit
   type (`1st Exalted`), deepest tech first; the units ready at 1/3 and 2/3 of the original Done, to the minute
   (`Exalted at 4:00 / 8:00`), for the unit with the most ready at the end of the original build and for the harvesters;
   the first of each tech building (one another entity requires), bases, supply buildings and harvesters aside.
@@ -371,6 +372,60 @@ A card compares the build before an Optimize or a Rework that changed it with th
   hovering the i shows it while the mouse stays on the i or the card. A thin circled i of 15 px, no button frame, no
   native `title`: muted, in the accent colour on hover, keyboard focus and while the card shows. Both go with any change of the build, Undo, and
   any new run; neither shows during a run.
+
+## Targets and priorities
+
+Steps prioritized with ★ (targets in the code) and the priorities of the score steer Optimize and Rework (US-010, lot
+8).
+
+- A prioritized step carries its rank (`targetRank` on a `TimedStep` or a `QueuedStep`): the ★ come out in the order
+  of their ranks, a tie (a duplicated step) in the order of the build. A rank on the step rather than a list in the
+  build: removing a step takes it out of the order by itself, undo and redo bring it back with it, and a uid given
+  again later can never inherit a ★. The right-click menu of a mark sets **Prioritize ★** on every step of the menu,
+  after the ★ there are, or **Unprioritize ★** when all of them are prioritized already, in one undo. A card clicked
+  with Add requirements prioritizes its own step, last, never the chain it adds (so the ★ follow the order of the
+  clicks); without Add requirements nothing is marked. A full yellow star (#facc15, `PRIORITY_STAR_COLOR`) with a thick black outline (SVG, `paint-order: stroke`,
+  `priority-star/`) sits on the top left corner of the mark (never its copies), over it, so the mark keeps its size;
+  the step panel shows it before the name, and the mark is read `Prioritized …`. The menus and the card keep the ★
+  character, in yellow (`star-text/`). The tooltips of Optimize and Rework say `It follows the priorities set in the
+  Rework menu. Steps you mark with ★ from their right click menu come out first.` Duplicate copies the mark, a paste does not.
+- Link: a 9th element of the tuple lists the indexes of the ★ in `timed` then `queued`, in their order, left out
+  without any. A link of 8 elements stays valid, and a list in the order of the build gives that order; an index that
+  is no whole number is skipped, an index met again keeps its first rank. About 5 characters a ★.
+- Fitness with ★ (`toFitness`, `compareFitness`): the ready time of the ★ n°1 first (earlier is better), then the n°2,
+  and so on, then the usual score. Kept apart, never added into one number: exact whatever the count of ★. A ★ never
+  ready refuses the run; a ★ with no order (a talent, an event) has no ready time. No weight between ★. The other
+  refusals stay: Done after the original one, a base later than in the original build, an anchor out of order with
+  Optimize.
+- Rework with targets may also remove any step no target needs (`optimizer.targets.ts`): what a target needs is its
+  producer (or the building it is pinned on), its requirements and groups of which one is enough (`requiresOneOf`),
+  its research location, its merge inputs, and what each of those needs. A need only one entity of the build meets
+  takes it at once; a need with several waits, since another target may bring one of them, the cheapest being taken
+  when nothing else is left. An empty build, Add requirements on a Corsair Rover (a Barracks for its tier) then on an
+  Exalted (a Bestiary, of the tier too): Rework removes the Barracks. Never removed: a target, a base, a talent, a Misc
+  step, a Replicate copy, a harvester or a supply building (the Flux and supply the targets need, which the search adds
+  and moves), a building a step is pinned on, a building a transformation applies to. Without target, only the
+  duplicate producer buildings, as before.
+- Economy: Rework with targets may add 30 steps (`MAX_TARGET_ADDED_STEPS`), the units staying under 12.
+- Priorities: the ▾ glued right of Rework opens a card under it, right edges aligned: when the build has ★, the fixed
+  `★ Prioritized steps` title and one row a ★ (`Exalted`, `Exalted #3` when several Exalted are prioritized: the 3rd
+  Exalted of the build), in their order, moved like the categories (an undo entry of the build, and in its link); then
+  `High-tech units`, `Heroes`, `Low-tech units`, `Bases`, `Researches`, `Harvesters`, moved
+  by their handle ⠿ (pointer events) or Alt+↑ / Alt+↓ on a focused row, the new rank announced politely; **Reset**
+  brings the default order, **Rework** runs and closes. Escape or a press outside closes it. A click on Rework runs
+  with the order kept by the browser (`theorycraft.priorities.v1`, any odd value read as the default order). The
+  priorities apply to Optimize and Rework both.
+- Weights: the default order keeps the weights of Optimize exactly. Another order weighs each category 4 times the one
+  ranked below (1, 4, 16, 64, 256, 1024); within a category, a unit keeps its tech depth and Flux as a factor from 1 to
+  2. A unit is high-tech from tech depth 2: Legion Mammoth, Dark Disciple, Storm Bringer, Terror Tank; Protectorate
+  Sentinel, Predator, Cyclops, Griffin; Grell Mandragora, Skrell, Keeper; Xol Echo, Defiant, Paradox. Thrall, Exalted,
+  Commando, Stinger, Roller and the scouting drones are low-tech. Heroes are their own category.
+- Before / After: one row a ★ in their order (`★ Exalted #3`, its step against itself: a ★ is never removed) first,
+  before `Done`, counted in the 8 rows and never cut.
+- Measured (vitest, Node, 4 seeds, 25 generations a phase): Rover then Exalted, ★ 1:26 and 1:59 → 1:26 and 1:23, the
+  Barracks removed; the other order, ★ 1:59 and 1:26 → 1:15 and 1:38. 4 Exalted then Kraegar (setup hero Galavax),
+  1:33, 2:01, 2:29, 2:57, 3:04 → 1:15, 1:43, 2:11, 2:49, 2:59; Kraegar first, 3:04 → 2:52, the Exalted at 1:23, 1:51,
+  2:19 and 2:51. Longest search 1.2 to 2 s (2.8 s under the time budget of the page, 6 s at most).
 
 ## Data and values
 

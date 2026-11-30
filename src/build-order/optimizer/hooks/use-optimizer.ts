@@ -12,6 +12,7 @@ import {
 } from './use-optimizer.helpers.ts';
 import type { Build, SideCatalog } from '../../build-order.types.ts';
 import type { SimulationContext } from '../../engine/engine.types.ts';
+import type { PriorityId } from '../optimizer.priorities.ts';
 import type { OptimizeOutcome, OptimizerCommand, OptimizerMessage, OptimizerMode } from '../optimizer.types.ts';
 
 interface OptimizerOptions {
@@ -23,7 +24,7 @@ interface OptimizerOptions {
   onOutcome: (outcome: OptimizeOutcome) => void;
 }
 
-type OptimizerRun = Omit<OptimizerOptions, 'onOutcome'> & { mode: OptimizerMode };
+type OptimizerRun = Omit<OptimizerOptions, 'onOutcome'> & { mode: OptimizerMode; priorities: readonly PriorityId[] };
 
 const STOP: OptimizerCommand = { type: 'stop' };
 
@@ -79,7 +80,7 @@ export const useOptimizer = ({ build, context, faction, mercenary, onOutcome }: 
       builds.set(index, message.build);
       if (builds.size < count) return;
       setPercent(100);
-      finish(toOutcome(run.build, [...builds.values()], run.context, run.mode));
+      finish(toOutcome(run.build, [...builds.values()], run.context, run.mode, run.priorities));
     };
     const created = Array.from({ length: count }, (_, index) => {
       const worker = new Worker(new URL('../optimizer.worker.ts', import.meta.url), { type: 'module' });
@@ -93,6 +94,7 @@ export const useOptimizer = ({ build, context, faction, mercenary, onOutcome }: 
         seed: (seed + index) >>> 0,
         maxSearchMs: MAX_SEARCH_MS,
         mode: run.mode,
+        priorities: run.priorities,
       };
       worker.postMessage(command);
       return worker;
@@ -105,10 +107,10 @@ export const useOptimizer = ({ build, context, faction, mercenary, onOutcome }: 
     };
   }, [run]);
 
-  // Stable while the build stays: the memoized timeline receives them.
-  const start = useCallback((mode: OptimizerMode) => {
+  // Stable while the build stays: the memoized timeline receives them. The priorities of the Rework menu (lot 8).
+  const start = useCallback((mode: OptimizerMode, priorities: readonly PriorityId[]) => {
     setPercent(0);
-    setRun({ build, context, faction, mercenary, mode });
+    setRun({ build, context, faction, mercenary, mode, priorities });
   }, [build, context, faction, mercenary]);
   const stop = useCallback(() => {
     for (const worker of workers.current) worker.postMessage(STOP);

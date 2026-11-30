@@ -8,8 +8,16 @@ export const BASE_WEIGHT = 15;
 // A harvester late delays the whole economy; provisional (Kieirra 2026-11-29).
 export const HARVESTER_WEIGHT = 5;
 
+// Lot 8: another order of the priorities weighs each category this many times the one ranked below. A unit from this
+// tech depth is high-tech (Legion: Mammoth, Dark Disciple; Protectorate: Sentinel; Grell: Skrell; Xol: Echo).
+export const PRIORITY_RANK_RATIO = 4;
+export const HIGH_TECH_DEPTH = 2;
+
 // Steps the optimizer may add (harvesters, supply buildings, units on a producer of the build).
 export const MAX_ADDED_STEPS = 12;
+// Rework with ★ targets (lot 8): the harvesters and supply buildings may go past MAX_ADDED_STEPS, up to this count of
+// added steps, the units staying under MAX_ADDED_STEPS (a build of a few targets starts almost empty).
+export const MAX_TARGET_ADDED_STEPS = 30;
 
 // Search budget: every worker stops once the best score of all of them has not risen for this many generations of the
 // furthest one, or after this time (Kieirra 2026-11-29).
@@ -47,12 +55,14 @@ export const OPTIMIZER_TEXTS = {
   buttonTooltip: [
     'Runs a genetic algorithm that tries many variants of your build to cut the waiting time between steps.',
     'Your steps keep their order. It starts them earlier, moves harvesters and supply buildings, and adds units where a producer sits idle.',
+    'It follows the priorities set in the Rework menu. Steps you mark with ★ from their right click menu come out first.',
     'Undo brings your build back.',
   ],
   rework: 'Rework',
   reworkTooltip: [
     'Runs a genetic algorithm that tries many variants of your build, and this one may change your build order.',
     'Steps can swap places, harvesters and supply buildings are added where they help, and an extra production building can be removed when the economy cannot keep it busy. Talents and Misc steps never move.',
+    'It follows the priorities set in the Rework menu. Steps you mark with ★ from their right click menu come out first.',
     'Undo brings your build back.',
   ],
   empty: 'Empty build.',
@@ -92,4 +102,15 @@ export const OPTIMIZER_TEXTS = {
   missing: '-',
   undo: 'Undo',
   close: 'Close',
+  // Lot 8: steps prioritized with ★ (targets in the code) and priorities (Kieirra 2026-11-30).
+  targetRow: '★ {name}',
+  target: 'Prioritize ★',
+  removeTarget: 'Unprioritize ★',
+  // Read by a screen reader with the step.
+  prioritized: 'Prioritized',
+  priorities: 'Priorities',
+  targets: '★ Prioritized steps',
+  reset: 'Reset',
+  moveHandle: 'Move {name}',
+  rankAnnounce: '{name}, {rank} of {count}',
 } as const;

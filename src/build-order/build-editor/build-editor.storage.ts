@@ -1,3 +1,6 @@
+import { DEFAULT_PRIORITIES, toPriorities } from '../optimizer/optimizer.priorities.ts';
+import type { PriorityId } from '../optimizer/optimizer.priorities.ts';
+
 // Preferences kept by the browser (`localStorage`): never needed, never throwing.
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
@@ -9,6 +12,18 @@ export const readAutoRequires = (storage: StorageLike | null = getStorage()) => 
 
 export const saveAutoRequires = (value: boolean, storage: StorageLike | null = getStorage()) => {
   tryRun(() => storage?.setItem(AUTO_REQUIRES_KEY, String(value)));
+};
+
+// Priorities of Optimize and Rework (US-010, lot 8): the default order when absent or not a list of each category once.
+export const PRIORITIES_KEY = 'theorycraft.priorities.v1';
+
+export const readPriorities = (storage: StorageLike | null = getStorage()): readonly PriorityId[] => {
+  const raw = tryRun(() => storage?.getItem(PRIORITIES_KEY)) ?? null;
+  return raw === null ? DEFAULT_PRIORITIES : toPriorities(tryRun(() => JSON.parse(raw)));
+};
+
+export const savePriorities = (priorities: readonly PriorityId[], storage: StorageLike | null = getStorage()) => {
+  tryRun(() => storage?.setItem(PRIORITIES_KEY, JSON.stringify(priorities)));
 };
 
 // No storage on the server (Astro) nor where the browser refuses it.

@@ -16,7 +16,7 @@ export const repair = (genome: Gene[], problem: Problem) => {
   return problem.supply ? withSupply(ordered, problem) : ordered;
 };
 
-interface Need {
+export interface Need {
   keys: string[];
   count: number;
 }
@@ -27,30 +27,36 @@ interface GeneLinks {
   needs: Need[];
 }
 
-// Rework: the first removed step of an entity with none left comes back (a crossover may remove both copies).
+// Rework: the first removed step of an entity that keeps one, with none left, comes back (a crossover may remove both
+// copies). An entity no ★ target needs may leave whole (lot 8).
 const withOneLeft = (genome: Gene[], problem: Problem) => {
   if (problem.removableUids.size === 0) return genome;
   const entityOf = (uid: string) => problem.steps.get(uid)?.step.entityId;
   const kept = new Set(genome.flatMap((gene) => (gene.kind === 'added' || isRemovedGene(gene) ? [] : [entityOf(gene.uid)])));
   return genome.map((gene): Gene => {
-    if (gene.kind !== 'free' || !isRemovedGene(gene) || kept.has(entityOf(gene.uid))) return gene;
+    const entityId = gene.kind === 'free' ? entityOf(gene.uid) : undefined;
+    if (gene.kind !== 'free' || !isRemovedGene(gene) || kept.has(entityId) || !problem.keptEntityIds.has(entityId ?? '')) return gene;
     kept.add(entityOf(gene.uid));
     return { kind: 'free', uid: gene.uid };
   });
 };
 
-// An added unit pinned on a removed building leaves too.
+// An added unit pinned on a removed building leaves too. The units count against their own limit.
 const dropExcess = (genome: Gene[], { additions }: Problem) => {
   let added = 0;
   let harvesters = 0;
+  let units = 0;
   const removedUids = new Set(genome.flatMap((gene) => (gene.kind === 'free' && isRemovedGene(gene) ? [gene.uid] : [])));
   return genome.filter((gene) => {
     if (gene.kind !== 'added') return true;
     if (gene.producerUid !== undefined && removedUids.has(gene.producerUid)) return false;
     const isHarvester = gene.entityId === additions.harvester?.entityId;
+    const isUnit = !isHarvester && gene.entityId !== additions.supplyId;
     if (added >= additions.maxCount || (isHarvester && harvesters >= (additions.harvester?.room ?? 0))) return false;
+    if (isUnit && units >= additions.maxUnitCount) return false;
     added += 1;
     if (isHarvester) harvesters += 1;
+    if (isUnit) units += 1;
     return true;
   });
 };
@@ -137,7 +143,10 @@ const withSupply = (genome: Gene[], problem: Problem) => {
   return genes;
 };
 
-const toStartingKeys = ({ context }: Problem) => [`u:${BASE_UID}`, ...(context.startingBuildingId ? [`e:${context.startingBuildingId}`] : [])];
+export const toStartingKeys = ({ context }: Pick<Problem, 'context'>) => [
+  `u:${BASE_UID}`,
+  ...(context.startingBuildingId ? [`e:${context.startingBuildingId}`] : []),
+];
 
 // A need no step meets is dropped; one met fewer times than asked asks what the build holds.
 const withReachableNeeds = (links: GeneLinks[], starting: ReadonlyMap<string, number>) => {
@@ -158,13 +167,15 @@ const toLinks = (gene: Gene, problem: Problem): GeneLinks => {
   return { gene, provides: toProvides(entity, uid), needs: toNeeds(entity, producerUid, problem) };
 };
 
-const toProvides = (entity: BuildEntity, uid?: string) => {
+// Keys a step meets: `e:` its entity (a transformation: the building it gives), `u:` its uid (a building).
+export const toProvides = (entity: BuildEntity, uid?: string) => {
   if (isBuildingCategory(entity)) return [`e:${entity.id}`, ...(uid ? [`u:${uid}`] : [])];
   if (entity.category === 'transformation') return entity.transformsInto ? [`e:${entity.transformsInto}`] : [];
   return toStepKind(entity) === 'queued' ? [`e:${entity.id}`] : [];
 };
 
-const toNeeds = (entity: BuildEntity, producerUid: string | undefined, { context }: Problem): Need[] => {
+// What a step waits for, each need met by `count` steps among its keys.
+export const toNeeds = (entity: BuildEntity, producerUid: string | undefined, { context }: Pick<Problem, 'context'>): Need[] => {
   const needs: Need[] = [];
   const pinned = producerUid === undefined ? undefined : { keys: [`u:${producerUid}`], count: 1 };
   if (toStepKind(entity) === 'queued' && entity.category !== 'merge') {

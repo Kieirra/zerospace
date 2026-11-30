@@ -162,8 +162,11 @@ export const BASE_UID = 'base';
 // producerUid of a Replicate step (Kieirra 2026-11-20).
 export const REPLICATE_UID = 'replicate';
 
+// Rank of a step prioritized with ★ (US-010, lot 8): Optimize and Rework get rank 1 out first, a tie in build order.
+interface Prioritized { targetRank?: number }
+
 // Building, mercenary building, research, transformation: placed at a click time.
-export interface TimedStep {
+export interface TimedStep extends Prioritized {
   uid: string;
   entityId: string;
   // Click time, whole seconds, 0..HORIZON_SECONDS.
@@ -173,7 +176,7 @@ export interface TimedStep {
 }
 
 // Unit, harvester, Altar hero, mercenary recruit: made as soon as possible by a building.
-export interface QueuedStep {
+export interface QueuedStep extends Prioritized {
   uid: string;
   entityId: string;
   // Uid of the building TimedStep or BASE_UID; absent = Auto.
@@ -203,13 +206,13 @@ export interface Build {
 // ---- Link v3 (raw refs, resolved against the catalogs later)
 
 // producerIndex: position in the encoded `timed`, -1 = base, null = Auto.
-export interface BuildLinkTimed {
+export interface BuildLinkTimed extends Prioritized {
   ref: string;
   at: number;
   producerIndex: number | null;
 }
 
-export interface BuildLinkQueued {
+export interface BuildLinkQueued extends Prioritized {
   ref: string;
   producerIndex: number | null;
   at: number | null;

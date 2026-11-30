@@ -6,21 +6,26 @@ import { toBuildScope } from '../engine/engine.placement.ts';
 import { toLaneId } from '../engine/engine.state.ts';
 import { simulateBuild } from '../engine/engine.ts';
 import { MAX_STEPS } from '../link/link.constants.ts';
-import { MAX_ADDED_STEPS } from './optimizer.constants.ts';
+import { toTargetUids } from '../build-editor/build-editor.targets.ts';
+import { MAX_ADDED_STEPS, MAX_TARGET_ADDED_STEPS } from './optimizer.constants.ts';
 import { isSupplyBuilding, toGenome } from './optimizer.genome.ts';
-import { toRemovableUids } from './optimizer.removable.ts';
+import { DEFAULT_PRIORITIES } from './optimizer.priorities.ts';
+import { toRemoval } from './optimizer.removable.ts';
 import { toBaseDeadlines } from './optimizer.score.ts';
 import { toWeights } from './optimizer.weights.ts';
 import type { Build, BuildEntity } from '../build-order.types.ts';
 import type { SimulationContext, SimulationResult } from '../engine/engine.types.ts';
 import type { GenomeBase } from './optimizer.genome.ts';
+import type { PriorityId } from './optimizer.priorities.ts';
 import type { BaseDeadlines } from './optimizer.score.ts';
 import type { Gene, OptimizerMode } from './optimizer.types.ts';
 
 // What the optimizer may add (US-010).
 export interface Additions {
-  // MAX_ADDED_STEPS, never past MAX_STEPS.
+  // MAX_ADDED_STEPS, never past MAX_STEPS; Rework with ★ targets: MAX_TARGET_ADDED_STEPS (lot 8).
   maxCount: number;
+  // Added units: MAX_ADDED_STEPS at most in any case.
+  maxUnitCount: number;
   // The faction harvester and the room left under its cap.
   harvester?: { entityId: string; room: number };
   // Cheapest supply building of the faction; none when the supply is not checked.
@@ -44,26 +49,40 @@ export interface Problem extends GenomeBase {
   additions: Additions;
   // Steps Rework may remove; none with Optimize.
   removableUids: ReadonlySet<string>;
+  // Entities among them that keep one step at least.
+  keptEntityIds: ReadonlySet<string>;
+  // ★ of the build in their order (lot 8): their ready times come first in the fitness, the n°1 first.
+  targetUids: readonly string[];
   // Supply at the match start (setup hero included) and its cap; null when the supply is not checked.
   supply: { starting: number; heroSupply: number; cap: number } | null;
 }
 
-export const toProblem = (build: Build, context: SimulationContext, mode: OptimizerMode = 'optimize'): Problem => {
+export const toProblem = (
+  build: Build,
+  context: SimulationContext,
+  mode: OptimizerMode = 'optimize',
+  priorities: readonly PriorityId[] = DEFAULT_PRIORITIES,
+): Problem => {
   const result = simulateBuild(build, context);
+  const targetUids = toTargetUids(build);
+  const room = MAX_STEPS - build.timed.length - build.queued.length;
+  const maxUnitCount = Math.max(0, Math.min(MAX_ADDED_STEPS, room));
   return {
     base: build,
     context,
     horizon: result.endTime,
-    weights: toWeights(context),
+    weights: toWeights(context, priorities),
     baseDeadlines: toBaseDeadlines(result, context.catalog),
     ...toGenome(build, result, context, mode),
     additions: {
-      maxCount: Math.max(0, Math.min(MAX_ADDED_STEPS, MAX_STEPS - build.timed.length - build.queued.length)),
+      maxCount: mode === 'rework' && targetUids.length > 0 ? Math.max(0, Math.min(MAX_TARGET_ADDED_STEPS, room)) : maxUnitCount,
+      maxUnitCount,
       harvester: toHarvesterAddition(build, context),
       supplyId: toSupplyId(build, context),
       producers: toProducers(build, result, context),
     },
-    removableUids: mode === 'rework' ? toRemovableUids(build, context.catalog) : new Set(),
+    ...toRemoval(build, context, mode),
+    targetUids,
     supply: toSupplyStart(build, context),
   };
 };

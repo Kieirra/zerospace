@@ -28,7 +28,8 @@ export interface BeforeAfter {
 }
 
 export interface ComparedRun extends Pick<SimulationResult, 'endTime'> {
-  orders: Pick<OrderTiming, 'entityId' | 'endAt'>[];
+  // The step and the copy of an order: read for the ★ targets only.
+  orders: (Pick<OrderTiming, 'entityId' | 'endAt'> & Partial<Pick<OrderTiming, 'stepUid' | 'occurrence'>>)[];
 }
 
 type ComparisonContext = Pick<SimulationContext, 'catalog' | 'rules' | 'values' | 'startingBuildingId'>;
@@ -36,16 +37,36 @@ type ComparisonContext = Pick<SimulationContext, 'catalog' | 'rules' | 'values' 
 // The build before a run and the one applied (US-010, lot 7). The n-th ready order of an entity faces the n-th one, never
 // by uid: Rework moves and removes steps. Only the rows that change, by priority: Done, the bases, the heroes, the first
 // of each unit type (deepest tech first), the counts at 1/3 and 2/3 of the original Done, the first of each tech building.
+// The ★ come first, in their order (lot 8), one row each, never cut, counted in the cap.
 export const toBeforeAfter = (
   { mode, reworked }: Pick<OptimizeOutcome, 'mode' | 'reworked'>,
   addedCount: number,
   runs: { before: ComparedRun; after: ComparedRun },
   context: ComparisonContext,
-): BeforeAfter => ({
-  title: mode === 'rework' ? OPTIMIZER_TEXTS.rework : OPTIMIZER_TEXTS.button,
-  counts: toCounts(reworked?.movedUids.length ?? 0, reworked?.removedCount ?? 0, addedCount),
-  rows: toShownRows(toChangedRows(runs.before, runs.after, context)),
-});
+  targets: readonly BeforeAfterTarget[] = [],
+): BeforeAfter => {
+  const targetRows = toTargetRows(runs.before, runs.after, targets);
+  return {
+    title: mode === 'rework' ? OPTIMIZER_TEXTS.rework : OPTIMIZER_TEXTS.button,
+    counts: toCounts(reworked?.movedUids.length ?? 0, reworked?.removedCount ?? 0, addedCount),
+    rows: [...targetRows, ...toShownRows(toChangedRows(runs.before, runs.after, context), MAX_BEFORE_AFTER_ROWS - targetRows.length)],
+  };
+};
+
+// A ★ of the applied build and its name ('Exalted #3', `toTargetLabels`).
+export interface BeforeAfterTarget {
+  uid: string;
+  label: string;
+}
+
+// One row a ★, in their order, its step in both builds (a ★ is never removed): '★ Exalted #3'. Only the ones that change.
+const toTargetRows = (before: ComparedRun, after: ComparedRun, targets: readonly BeforeAfterTarget[]) => {
+  const endOf = (run: ComparedRun, uid: string) =>
+    run.orders.find((order) => order.stepUid === uid && order.occurrence === 0)?.endAt ?? undefined;
+  return targets
+    .map(({ uid, label }) => toTimeRow(fill(OPTIMIZER_TEXTS.targetRow, { name: label }), endOf(before, uid), endOf(after, uid)))
+    .filter((row) => row !== null);
+};
 
 const toCounts = (moved: number, removed: number, added: number) =>
   [
@@ -59,10 +80,10 @@ const toCounts = (moved: number, removed: number, added: number) =>
 
 // Past the cap, a row that gets worse is never cut for one that gets better (a hero delayed must show); the rows keep
 // their priority order.
-const toShownRows = (rows: BeforeAfterRow[]) => {
-  if (rows.length <= MAX_BEFORE_AFTER_ROWS) return rows;
-  const worse = rows.filter(({ sense }) => sense === 'worse').slice(0, MAX_BEFORE_AFTER_ROWS);
-  const better = rows.filter(({ sense }) => sense === 'better').slice(0, MAX_BEFORE_AFTER_ROWS - worse.length);
+const toShownRows = (rows: BeforeAfterRow[], maxRows: number) => {
+  if (rows.length <= maxRows) return rows;
+  const worse = rows.filter(({ sense }) => sense === 'worse').slice(0, Math.max(0, maxRows));
+  const better = rows.filter(({ sense }) => sense === 'better').slice(0, Math.max(0, maxRows - worse.length));
   const kept = new Set([...worse, ...better]);
   return rows.filter((row) => kept.has(row));
 };

@@ -4,6 +4,7 @@ import { MISC_LANE_ID } from '../engine/engine.constants.ts';
 import { toLaneId } from '../engine/engine.state.ts';
 import { RESEARCH_LOCATIONS } from '../game-data/game-data.constants.ts';
 import { isReplicateStep } from '../engine/engine.replicate.ts';
+import { OPTIMIZER_TEXTS } from '../optimizer/optimizer.constants.ts';
 import {
   AXIS_LABEL_SECONDS,
   END_MARGIN_SECONDS,
@@ -49,12 +50,15 @@ export const packRows = (intervals: { start: number; end: number }[], minSpan = 
 // its pinned lane, else on the first lane able to make it, with its never-starts mark. A unit with a time waits from
 // that time, not from its entry in the production queue (Kieirra 2026-11-19). A unit in a loop is named « ∞ Exalted »,
 // the copies of its loop « Exalted », each from its own click; a Replicate copy « Replicate Synapse » (US-009). The free
-// units of a step made at once share one item.
+// units of a step made at once share one item. The step of a ★ target is marked (US-010, lot 8), never its copies.
 export const toTimelineItems = (result: SimulationResult, catalog: BuildCatalog, build: Pick<Build, 'timed' | 'queued'>): TimelineItem[] => {
   const laneLabels = new Map(result.lanes.map(({ id, label }) => [id, label]));
   const queuedAts = new Map(build.queued.flatMap(({ uid, at }) => (at === undefined ? [] : [[uid, at]])));
   const repeatedUids = new Set(build.queued.filter(({ repeat }) => repeat).map(({ uid }) => uid));
   const copyUids = new Set(build.queued.filter(isReplicateStep).map(({ uid }) => uid));
+  const targetUids = new Set(
+    [...build.timed, ...build.queued].filter(({ targetRank }) => targetRank !== undefined).map(({ uid }) => uid),
+  );
   const stepsWithError = new Set(
     result.steps.filter(({ diagnostics }) => diagnostics.some(({ severity }) => severity === 'error')).map(({ stepUid }) => stepUid),
   );
@@ -98,6 +102,7 @@ export const toTimelineItems = (result: SimulationResult, catalog: BuildCatalog,
         hasClickTime: stepAt !== undefined || build.timed.some(({ uid }) => uid === order.stepUid),
         neverStartsFrom: result.lanes.find(({ id }) => id === laneId)?.readyAt ?? 0,
         hasError: stepsWithError.has(order.stepUid),
+        ...(!isCopy && targetUids.has(order.stepUid) && { isTarget: true as const }),
         row: 0,
       },
     ];
@@ -134,7 +139,11 @@ export const toItemTimesLabel = (item: TimelineItem) => {
 
 // 'Sentinel, Barracks, clicked 1:35, starts 1:47, ready 2:23'
 export const toItemAriaLabel = (item: TimelineItem) =>
-  [item.label, item.where, toItemTimesLabel(item).replace('Click', 'clicked').toLowerCase().replaceAll(' · ', ', ')]
+  [
+    item.isTarget ? `${OPTIMIZER_TEXTS.prioritized} ${item.label}` : item.label,
+    item.where,
+    toItemTimesLabel(item).replace('Click', 'clicked').toLowerCase().replaceAll(' · ', ', '),
+  ]
     .filter((part) => part !== '')
     .join(', ');
 

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { OPTIMIZER_TEXTS } from '../../optimizer/optimizer.constants.ts';
 import { useTimelineEditing } from '../timeline-editing.ts';
 import { useMenuDismiss } from './hooks/use-menu-dismiss.ts';
 import { toMenuPosition } from './step-menu.helpers.ts';
@@ -13,10 +14,12 @@ interface StepMenuProps {
 
 const FOCUS_STEPS: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
 
-// Menu of the right-clicked steps (Kieirra 2026-11-19): Duplicate and Delete, the very actions of Ctrl+D and Delete.
+// Menu of the right-clicked steps (Kieirra 2026-11-19): Duplicate and Delete, the very actions of Ctrl+D and Delete,
+// then Prioritize ★, or Unprioritize ★ when every step is prioritized already (US-010, lot 8), for all of them in one undo.
 // Kept in the window; the first entry takes the focus, arrows move it, Tab leaves the menu.
 export const StepMenu = ({ request, onClose }: StepMenuProps) => {
-  const { onDuplicate, onRemove } = useTimelineEditing();
+  const { onDuplicate, onRemove, targetUids, onSetTarget } = useTimelineEditing();
+  const areTargets = request.uids.every((uid) => targetUids.has(uid));
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const isPlaced = position !== null;
@@ -60,6 +63,10 @@ export const StepMenu = ({ request, onClose }: StepMenuProps) => {
     >
       <StepMenuItem label="Duplicate" shortcut="Ctrl+D" onSelect={() => run(onDuplicate)} />
       <StepMenuItem label="Delete" shortcut="Del" onSelect={() => run(onRemove)} />
+      <StepMenuItem
+        label={areTargets ? OPTIMIZER_TEXTS.removeTarget : OPTIMIZER_TEXTS.target}
+        onSelect={() => run((stepUids) => onSetTarget(stepUids, !areTargets))}
+      />
     </div>
   );
 };

@@ -1,13 +1,18 @@
 import { formatClock } from '../../build-order.helpers.ts';
 import { toAllSteps } from '../../build-editor/build-editor.helpers.ts';
+import { toTargetUids } from '../../build-editor/build-editor.targets.ts';
 import { simulateBuild } from '../../engine/engine.ts';
 import { MAX_SEARCH_MS, MAX_WORKERS, NO_GAIN_GENERATIONS, OPTIMIZER_TEXTS } from '../optimizer.constants.ts';
 import { isFrozenStep, toGenome } from '../optimizer.genome.ts';
-import { toRemovableUids } from '../optimizer.removable.ts';
-import { isAnchorOrderKept, toBaseDeadlines, toScore } from '../optimizer.score.ts';
+import { DEFAULT_PRIORITIES } from '../optimizer.priorities.ts';
+import { toRemoval } from '../optimizer.removable.ts';
+import { REFUSED, compareFitness, isAnchorOrderKept, toBaseDeadlines, toFitness } from '../optimizer.score.ts';
 import { toWeights } from '../optimizer.weights.ts';
 import type { Build, BuildCatalog, QueuedStep, TimedStep } from '../../build-order.types.ts';
 import type { SimulationContext, SimulationResult } from '../../engine/engine.types.ts';
+import type { PriorityId } from '../optimizer.priorities.ts';
+import type { Removal } from '../optimizer.removable.ts';
+import type { Fitness } from '../optimizer.score.ts';
 import type { OptimizeOutcome, OptimizerMode } from '../optimizer.types.ts';
 
 // One core left to the page, 4 workers at most.
@@ -17,17 +22,21 @@ export const toWorkerCount = (hardwareConcurrency?: number) => Math.min(MAX_WORK
 // one, and that generation when the best score last rose. The slowest worker is never waited for.
 export interface SearchProgress {
   bestScore: number;
+  // The ★ of the best build first (lot 8), compared by `compareFitness`.
+  bestTargetEnds: readonly number[];
   generation: number;
   gainGeneration: number;
 }
 
-export const INITIAL_SEARCH_PROGRESS: SearchProgress = { bestScore: -Infinity, generation: 0, gainGeneration: 0 };
+export const INITIAL_SEARCH_PROGRESS: SearchProgress = { bestScore: -Infinity, bestTargetEnds: [], generation: 0, gainGeneration: 0 };
 
-export const toSearchProgress = (search: SearchProgress, { generation, bestScore }: Pick<SearchProgress, 'generation' | 'bestScore'>) => {
+export const toSearchProgress = (
+  search: SearchProgress,
+  { generation, bestScore, bestTargetEnds = [] }: Pick<SearchProgress, 'generation' | 'bestScore'> & Partial<Pick<SearchProgress, 'bestTargetEnds'>>,
+): SearchProgress => {
   const furthest = Math.max(search.generation, generation);
-  return bestScore > search.bestScore
-    ? { bestScore, generation: furthest, gainGeneration: furthest }
-    : { ...search, generation: furthest };
+  const isGain = compareFitness({ score: bestScore, targetEnds: bestTargetEnds }, { score: search.bestScore, targetEnds: search.bestTargetEnds }) > 0;
+  return isGain ? { bestScore, bestTargetEnds, generation: furthest, gainGeneration: furthest } : { ...search, generation: furthest };
 };
 
 export const toSearchNoGain = ({ generation, gainGeneration }: SearchProgress) => generation - gainGeneration;
@@ -38,26 +47,40 @@ export const toPercent = ({ elapsedMs, noGain }: { elapsedMs: number; noGain: nu
 
 // Never trusts the workers: each build is simulated again here, the best one applies only when it scores higher than
 // the original, without error, done by the original Done, without a base later than in the original and with its
-// anchors in their original order (Rework has none, and may remove a duplicate producer building).
-export const toOutcome = (original: Build, builds: Build[], context: SimulationContext, mode: OptimizerMode = 'optimize'): OptimizeOutcome => {
+// anchors in their original order (Rework has none, and may remove a duplicate producer building, or with ★ targets a
+// step none of them needs). The score of the search: the priorities' weights, the last ★ target first (lot 8).
+export const toOutcome = (
+  original: Build,
+  builds: Build[],
+  context: SimulationContext,
+  mode: OptimizerMode = 'optimize',
+  priorities: readonly PriorityId[] = DEFAULT_PRIORITIES,
+): OptimizeOutcome => {
   const before = simulateBuild(original, context);
   const horizon = before.endTime;
-  const weights = toWeights(context);
+  const weights = toWeights(context, priorities);
   const baseDeadlines = toBaseDeadlines(before, context.catalog);
+  const targetUids = toTargetUids(original);
   const { anchorUids } = toGenome(original, before, context, mode);
-  const removableUids = mode === 'rework' ? toRemovableUids(original, context.catalog) : new Set<string>();
-  const scoreOf = (result: SimulationResult) =>
-    toScore({ ...result, isValid: result.diagnostics.every(({ severity }) => severity !== 'error') }, horizon, weights, baseDeadlines);
-  const originalScore = scoreOf(before);
+  const removal = toRemoval(original, context, mode);
+  const fitnessOf = (result: SimulationResult) =>
+    toFitness(
+      { ...result, isValid: result.diagnostics.every(({ severity }) => severity !== 'error') },
+      horizon,
+      weights,
+      baseDeadlines,
+      targetUids,
+    );
+  const originalFitness = fitnessOf(before);
   const best = builds
-    .filter((build) => keepsOriginalSteps(original, build, removableUids))
+    .filter((build) => keepsOriginalSteps(original, build, removal))
     .map((build) => {
       const result = simulateBuild(build, context);
-      return { build, result, score: isAnchorOrderKept(result.orders, anchorUids) ? scoreOf(result) : -Infinity };
+      return { build, result, fitness: isAnchorOrderKept(result.orders, anchorUids) ? fitnessOf(result) : REFUSED };
     })
-    .reduce<Candidate | undefined>((kept, next) => (kept && kept.score >= next.score ? kept : next), undefined);
+    .reduce<Candidate | undefined>((kept, next) => (kept && compareFitness(kept.fitness, next.fitness) >= 0 ? kept : next), undefined);
   const common = { mode, doneBefore: horizon, isSupplyChecked: context.isSupplyChecked };
-  if (!best || !(best.score > originalScore)) return { kind: 'no-gain', ...common };
+  if (!best || compareFitness(best.fitness, originalFitness) <= 0) return { kind: 'no-gain', ...common };
   return {
     kind: 'gain',
     ...common,
@@ -72,7 +95,7 @@ export const toOutcome = (original: Build, builds: Build[], context: SimulationC
 interface Candidate {
   build: Build;
   result: SimulationResult;
-  score: number;
+  fitness: Fitness;
 }
 
 // 'Done 6:42 → 5:58 · -0:44 · +2 Harvester', 'Done 6:42 · 0:00 · 14 steps earlier', 'Done 6:42 · no gain'.
@@ -125,13 +148,15 @@ const toReworkedMessage = (
   return done + moved + removed;
 };
 
-// A step of the original build only leaves with Rework, when removable and another step of its entity stays.
-const keepsOriginalSteps = (original: Build, optimized: Build, removableUids: ReadonlySet<string>) => {
+// A step of the original build only leaves with Rework, when removable and another step of its entity stays (or its
+// entity may leave whole, lot 8). A ★ target stays one.
+const keepsOriginalSteps = (original: Build, optimized: Build, { removableUids, keptEntityIds }: Removal) => {
   const steps = new Map(toAllSteps(optimized).map((step) => [step.uid, step]));
   const entityIds = new Set(toAllSteps(optimized).map(({ entityId }) => entityId));
   return toAllSteps(original).every((step) => {
     const kept = steps.get(step.uid);
-    if (!kept) return removableUids.has(step.uid) && entityIds.has(step.entityId);
+    if (!kept) return removableUids.has(step.uid) && (entityIds.has(step.entityId) || !keptEntityIds.has(step.entityId));
+    if ((kept.targetRank === undefined) !== (step.targetRank === undefined)) return false;
     return kept.entityId === step.entityId && kept.producerUid === step.producerUid && toRepeat(kept) === toRepeat(step);
   });
 };

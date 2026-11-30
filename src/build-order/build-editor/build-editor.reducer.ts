@@ -14,6 +14,7 @@ import {
   setReplicateTarget,
   shiftQueuedAt,
 } from './build-editor.queued.ts';
+import { orderTargets, setTargets, toNextTargetRank } from './build-editor.targets.ts';
 import { addTimed, setTimedAt, setTimedProducer, shiftTimedAt } from './build-editor.timed.ts';
 import type { Build, BuildCatalog, QueuedStep, TimedStep } from '../build-order.types.ts';
 import type { ClipboardResult, ClipboardSteps, PasteTarget } from './build-editor.clipboard.ts';
@@ -40,9 +41,10 @@ export type EditorAction =
   | { type: 'set-hero'; heroId: string }
   | { type: 'set-title'; title: string }
   | { type: 'set-author'; author: string }
-  | { type: 'add-timed'; entityId: string; at: number; producerUid?: string }
+  // `isTarget`: a card clicked with Add requirements, its step a ★ target (US-010, lot 8).
+  | { type: 'add-timed'; entityId: string; at: number; producerUid?: string; isTarget?: true }
   // `at`: the time of a unit card dropped on a lane (Kieirra 2026-11-19); absent, as soon as possible.
-  | { type: 'add-queued'; entityId: string; producerUid?: string; at?: number }
+  | { type: 'add-queued'; entityId: string; producerUid?: string; at?: number; isTarget?: true }
   | { type: 'set-at'; uid: string; at: number }
   // `origins`: time each moved step leaves from, by uid, the left edge of its mark (the reducer never simulates).
   | { type: 'shift-at'; origins: Record<string, number>; delta: number }
@@ -64,8 +66,13 @@ export type EditorAction =
   | { type: 'duplicate-steps'; uids: string[]; catalog: BuildCatalog }
   // Optimize (US-010): the whole build at once, one undo entry (a load would clear the history).
   | { type: 'replace-build'; build: Build; addedUids: string[] }
-  // Requires (US-010): the missing buildings and researches then the step, timed ones at `at`, units in Auto.
-  | { type: 'add-chain'; entityIds: string[]; at: number; catalog: BuildCatalog };
+  // Requires (US-010): the missing buildings and researches then the step, timed ones at `at`, units in Auto. `isTarget`:
+  // the step of the card, the last one, is a ★ target (lot 8).
+  | { type: 'add-chain'; entityIds: string[]; at: number; catalog: BuildCatalog; isTarget?: true }
+  // ★ targets of the right-click menu (US-010, lot 8): set on every step, or taken off every step.
+  | { type: 'set-target'; uids: string[]; isTarget: boolean }
+  // Order of the ★ of the priorities card (Kieirra 2026-11-30): every prioritized step, first one first.
+  | { type: 'order-targets'; uids: string[] };
 
 export const INITIAL_EDITOR_STATE: EditorState = { build: null, lastAddedUids: [], isFull: false, skippedCount: 0 };
 
@@ -97,13 +104,15 @@ export const editorReducer = (state: EditorState, action: EditorAction): EditorS
       if (isFullBuild(build)) return { ...state, isFull: true };
       const [uid] = createStepUids(build, 1);
       const step: TimedStep = { uid, entityId: action.entityId, at: action.at };
-      return toState(state, addTimed(build, withOptional(step, 'producerUid', action.producerUid)), [uid]);
+      const pinned = withOptional(step, 'producerUid', action.producerUid);
+      return toState(state, addTimed(build, withOptional(pinned, 'targetRank', toAddedRank(build, action))), [uid]);
     }
     case 'add-queued': {
       if (isFullBuild(build)) return { ...state, isFull: true };
       const [uid] = createStepUids(build, 1);
       const step: QueuedStep = { uid, entityId: action.entityId };
-      const added = addQueued(build, withOptional(step, 'producerUid', action.producerUid));
+      const pinned = withOptional(step, 'producerUid', action.producerUid);
+      const added = addQueued(build, withOptional(pinned, 'targetRank', toAddedRank(build, action)));
       return toState(state, action.at === undefined ? added : setQueuedAt(added, [uid], action.at), [uid]);
     }
     case 'set-at':
@@ -137,6 +146,10 @@ export const editorReducer = (state: EditorState, action: EditorAction): EditorS
       const uids = createStepUids(build, action.entityIds.length);
       return toState(state, addChain(build, action, uids), uids);
     }
+    case 'set-target':
+      return toState(state, setTargets(build, action.uids, action.isTarget));
+    case 'order-targets':
+      return toState(state, orderTargets(build, action.uids));
   }
 };
 
@@ -165,12 +178,18 @@ const toCopiedState = (state: EditorState, result: ClipboardResult, catalog: Bui
 };
 
 // Same uid order as the chain: at the same `at`, the canonical order keeps it.
-const addChain = (build: Build, { entityIds, at, catalog }: Extract<EditorAction, { type: 'add-chain' }>, uids: string[]) =>
+const addChain = (build: Build, { entityIds, at, catalog, isTarget }: Extract<EditorAction, { type: 'add-chain' }>, uids: string[]) =>
   entityIds.reduce((current, entityId, index) => {
     const entity = catalog.get(entityId);
     const uid = uids[index];
-    return entity && toStepKind(entity) === 'queued' ? addQueued(current, { uid, entityId }) : addTimed(current, { uid, entityId, at });
+    const target = index === entityIds.length - 1 && isTarget ? { targetRank: toNextTargetRank(build) } : {};
+    return entity && toStepKind(entity) === 'queued'
+      ? addQueued(current, { uid, entityId, ...target })
+      : addTimed(current, { uid, entityId, at, ...target });
   }, build);
+
+// A ★ added goes last (Kieirra 2026-11-30).
+const toAddedRank = (build: Build, { isTarget }: { isTarget?: true }) => (isTarget ? toNextTargetRank(build) : undefined);
 
 const withoutOrphans = (build: Build, catalog: BuildCatalog) => dropOrphanUnits(build, catalog);
 

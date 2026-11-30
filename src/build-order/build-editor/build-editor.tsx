@@ -8,6 +8,7 @@ import { EditorWorkspace } from './editor-workspace/editor-workspace.tsx';
 import { useEditorCatalogs } from './hooks/use-editor-catalogs.ts';
 import { useEditorHistory } from './hooks/use-editor-history.ts';
 import { useEditorLoad } from './hooks/use-editor-load.ts';
+import { useDocumentTitle } from './hooks/use-document-title.ts';
 import { useHashSync } from './hooks/use-hash-sync.ts';
 import type { Side } from '../build-order.types.ts';
 
@@ -22,6 +23,7 @@ export const BuildEditor = ({ sides }: BuildEditorProps) => {
   const load = useEditorLoad(sides, dispatch);
   const { build } = state;
   useHashSync(load.phase === 'ready' ? build : null, load.reload);
+  useDocumentTitle(build?.title ?? '');
   const { catalogs, ensure, retry } = useEditorCatalogs(build?.factionId ?? null, build?.mercenaryId ?? null);
 
   const renderContent = () => {

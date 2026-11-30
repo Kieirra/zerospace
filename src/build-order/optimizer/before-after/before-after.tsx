@@ -1,5 +1,6 @@
 import clsx from 'clsx';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { usePageAnchor } from '../../control-tooltip/hooks/use-page-anchor.ts';
 import { BEFORE_AFTER_HOVER_MS, OPTIMIZER_TEXTS } from '../optimizer.constants.ts';
 import { BeforeAfterCard } from './before-after-card/before-after-card.tsx';
 import type { RefObject } from 'react';
@@ -23,19 +24,8 @@ export const BeforeAfter = ({ comparison, anchorRef, onUndo }: BeforeAfterProps)
   const toggleRef = useRef<HTMLSpanElement>(null);
   const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [state, setState] = useState<CardState>('pinned');
-  const [anchor, setAnchor] = useState<Pick<DOMRect, 'right' | 'bottom'> | null>(null);
   const isOpen = state !== 'closed';
-
-  useLayoutEffect(() => {
-    if (!isOpen) return;
-    const measure = () => {
-      const rect = anchorRef.current?.getBoundingClientRect();
-      if (rect) setAnchor({ right: rect.right + window.scrollX, bottom: rect.bottom + window.scrollY });
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [isOpen, anchorRef]);
+  const anchor = usePageAnchor(anchorRef, isOpen);
 
   useEffect(() => () => clearTimeout(leaveTimer.current), []);
 
