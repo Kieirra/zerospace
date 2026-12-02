@@ -378,7 +378,8 @@ undo (US-010). No setting, no preview.
 - What keeps its order: every step of the build but its harvesters and supply buildings (bases, buildings, Altar
   heroes, researches, transformations, units, merges, mercenary buildings and recruits) starts in the order of the
   original build. Each may start earlier, never ahead of the one before it: the expand placed after the second hero
-  stays after it. The talents and events (Misc), the Replicate copies and the steps of unknown duration keep their time.
+  stays after it. The talents and events (Misc), the Replicate copies, the Xol molten forms (Mazar 2026-12-02) and the
+  steps of unknown duration keep their time: a molten form set by the player keeps it, one as soon as possible stays so.
 - What moves: the harvesters and supply buildings of the build, anywhere. No step of the build ever leaves: each keeps
   its uid, its pin and its loop.
 - What it may add, 12 steps at most (`MAX_ADDED_STEPS`) and never past 200: harvesters of the faction up to their cap,
@@ -405,6 +406,12 @@ undo (US-010). No setting, no preview.
   the original build (the n-th base against the n-th ready time of the original), and a step of the build that starts
   ahead of the one before it (two may start at once). A base may come earlier; a harvester may come later, its weight
   alone holds it.
+- Xol molten forms keep their time and never start later than in the original build. A Molten Core may move like any
+  building: earlier when a form gains by it, later when no form needs it before the Done (Mazar 2026-12-02).
+- Legion turrets (Mazar 2026-12-02): Optimize and Rework click a turret at its start, never while its Terror Tank or
+  Dreadnought is still built, since in the game it is ordered once the unit is out; again after the last passes, which
+  may delay the unit. A turret pinned on a unit stays on it. A turret weighs as a research (`RESEARCH_WEIGHT`, the
+  Researches priority): the search no longer delays one for free.
 - Budget: every worker stops once the best score of all of them has not risen for 15 generations of the furthest one,
   or after 6 s; a worker also stops alone after 15 generations without gain of its own. Population 20, 2 kept as they
   are, tournament of 3, a crossover that takes the place of each harvester and supply building of the build from one
@@ -432,7 +439,7 @@ back (US-010, lot 6).
 
 - What moves: every step of the build, in any order (a mercenary building may come ahead of the Barracks), each after
   what it needs (producer, requirements, research location, merge inputs). The talents and events (Misc), the
-  Replicate copies and the steps of unknown duration keep their time, as with Optimize.
+  Replicate copies, the molten forms and the steps of unknown duration keep their time, as with Optimize.
 - What it may add: the same steps as Optimize, 12 at most, and up to 3 copies of a producer building of the build
   within that count (lot 9, `MAX_ADDED_PRODUCERS`). A copy is a building of the build that makes a unit of the build
   (a Bestiary looping Exalted, a mercenary building with its recruits), never a base, a supply building, a building that
@@ -487,7 +494,9 @@ A card compares the build before an Optimize or a Rework that changed it with th
 - Header: the button run, then `12 moved · 1 removed · 2 added`, a count at 0 left out; a building Rework added counts
   in `added`.
 - Rows, by priority: the ★ targets (lot 8); `Done`; the copies of each production building when their count changes
-  (`Bestiary` `×1` `×2`, lot 9: more in green, fewer in orange); each base (`Garrison Tower`, then `Garrison Tower #2`); each hero; the first of each unit
+  (`Bestiary` `×1` `×2`, lot 9: more in green, fewer in orange); each base (`Garrison Tower`, then `Garrison Tower #2`); each hero; each Xol molten form
+  (`Molten Xyther`, then `Molten Xyther #2`; frozen, a form only comes earlier, Mazar 2026-12-02); each Legion turret
+  (`Gatling Gun`, then `Gatling Gun #2`, Mazar 2026-12-02); the first of each unit
   type (`1st Exalted`), deepest tech first; the units ready at 1/3 and 2/3 of the original Done, to the minute
   (`Exalted at 4:00 / 8:00`), for the unit with the most ready at the end of the original build and for the harvesters;
   the first of each tech building (one another entity requires), bases, supply buildings and harvesters aside.

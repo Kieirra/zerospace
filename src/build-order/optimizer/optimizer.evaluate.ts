@@ -4,7 +4,7 @@ import { simulateForScore } from '../engine/engine.fitness.ts';
 import { MAX_ORDER_FIXES } from './optimizer.constants.ts';
 import { isSupplyBuilding, toCandidateBuild, toExportedBuild } from './optimizer.genome.ts';
 import { REFUSED, compareFitness, isAnchorOrderKept, isFrozenStartKept, toAnchorInversion, toFitness } from './optimizer.score.ts';
-import type { Build, TimedStep } from '../build-order.types.ts';
+import type { Build, BuildCatalog, TimedStep } from '../build-order.types.ts';
 import type { FitnessRun } from '../engine/engine.fitness.ts';
 import type { Problem } from './optimizer.problem.ts';
 import type { Fitness } from './optimizer.score.ts';
@@ -23,18 +23,42 @@ export const evaluate = (genome: Gene[], problem: Problem): { fitness: Fitness; 
 export const scoreBuild = (build: Build, problem: Problem) => toRunFitness(simulate(build, problem), problem);
 
 // The chain holds each anchor until the one ahead of it starts, the build does not: an anchor started before that one is
-// clicked at its start, MAX_ORDER_FIXES times at most.
+// clicked at its start, MAX_ORDER_FIXES times at most. A Legion turret clicked before it starts, its Terror Tank or
+// Dreadnought still built, is clicked at its start too: in the game it is ordered once its unit is out (Mazar 2026-12-02).
 const withAnchorOrder = (exported: Build, problem: Problem) => {
   let build = exported;
   let run = simulate(build, problem);
   for (let fix = 0; fix < MAX_ORDER_FIXES; fix += 1) {
     const inversion = toAnchorInversion(run.orders, problem.anchorUids);
-    if (!inversion) break;
-    build = withAt(build, inversion.uid, Math.ceil(inversion.notBefore));
+    const fixes = [
+      ...(inversion ? [{ uid: inversion.uid, at: Math.ceil(inversion.notBefore) }] : []),
+      ...toEarlyTurrets(run.orders, problem.context.catalog),
+    ];
+    if (fixes.length === 0) break;
+    build = fixes.reduce((fixed, { uid, at }) => withAt(fixed, uid, at), build);
     run = simulate(build, problem);
   }
   return { build, run };
 };
+
+// Last pass of Optimize and Rework (Mazar 2026-12-02): the passes after the search (supply buildings taken out) can delay a
+// Terror Tank or a Dreadnought, so its turrets are clicked at their start again, never while their unit is still built.
+export const withTurretsAfterUnits = (best: { build: Build } & Fitness, problem: Problem): { build: Build } & Fitness => {
+  let { build } = best;
+  for (let fix = 0; fix < MAX_ORDER_FIXES; fix += 1) {
+    const early = toEarlyTurrets(simulate(build, problem).orders, problem.context.catalog);
+    if (early.length === 0) break;
+    build = early.reduce((fixed, { uid, at }) => withAt(fixed, uid, at), build);
+  }
+  return build === best.build ? best : { build, ...scoreBuild(build, problem) };
+};
+
+const toEarlyTurrets = (orders: FitnessRun['orders'], catalog: BuildCatalog) =>
+  orders.flatMap(({ stepUid, entityId, occurrence, clickAt, startAt }) =>
+    occurrence === 0 && clickAt !== null && startAt !== null && clickAt < startAt && catalog.get(entityId)?.category === 'turret'
+      ? [{ uid: stepUid, at: Math.ceil(startAt) }]
+      : [],
+  );
 
 // An anchor started before the one ahead of it in the original build, or a frozen step started later, refuses the build.
 const toRunFitness = (run: FitnessRun, problem: Problem) =>

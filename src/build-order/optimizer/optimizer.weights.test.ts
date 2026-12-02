@@ -19,6 +19,15 @@ describe('Weights of the score (US-010)', () => {
     expect(weightOf('unit/legion-labourer')).toBe(HARVESTER_WEIGHT);
   });
 
+  // A goal of the player Rework once delayed from 5:47 to 10:15 for free (Mazar 2026-12-02).
+  it('should weigh a turret as a research, in the default order and ranked', () => {
+    const ranked = toWeights(toRealContext(toBuild('the-legion', null, [])), ['researches', 'high-tech', 'heroes', 'low-tech', 'bases', 'harvesters']);
+
+    expect(weightOf('upgrade/gatling-gun')).toBe(RESEARCH_WEIGHT);
+    expect(ranked.get('the-legion/upgrade/gatling-gun')).toBe(ranked.get('the-legion/upgrade/battle-frenzy'));
+    expect(ranked.get('the-legion/upgrade/gatling-gun')).toBeGreaterThan(0);
+  });
+
   it('should give no weight to the means: buildings and supply buildings', () => {
     expect(weightOf('building/barracks')).toBe(0);
     expect(weightOf('building/idal-conduit')).toBe(0);

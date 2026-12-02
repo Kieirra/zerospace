@@ -4,7 +4,9 @@ import { toBeforeAfter } from './before-after.helpers.ts';
 import type { ComparedRun } from './before-after.helpers.ts';
 
 const HERO = entity('hero/kraegar', { kind: 'hero', category: 'hero' });
-const testContext = context({ entities: [...ENTITIES, HERO] });
+const MOLTEN = entity('upgrade/molten-sentinel', { kind: 'upgrade', category: 'molten', duration: 0 });
+const TURRET = entity('upgrade/flame-turret', { kind: 'upgrade', category: 'turret', duration: 20 });
+const testContext = context({ entities: [...ENTITIES, HERO, MOLTEN, TURRET] });
 const OPTIMIZE = { mode: 'optimize' as const };
 
 const run = (endTime: number, orders: [string, number | null][]): ComparedRun => ({
@@ -43,6 +45,30 @@ describe('Before / After card (US-010, lot 7)', () => {
     const rows = compare(before, after);
 
     expect(rows).toEqual([{ label: 'Kraegar', before: '4:10', after: '-', sense: 'worse' }]);
+  });
+
+  it('should show each molten form that changes, after the heroes (Mazar 2026-12-02)', () => {
+    const before = run(300, [[HERO.id, 250], [MOLTEN.id, 113], [MOLTEN.id, 160]]);
+    const after = run(300, [[HERO.id, 240], [MOLTEN.id, 113], [MOLTEN.id, 149]]);
+
+    const rows = compare(before, after);
+
+    expect(rows).toEqual([
+      { label: 'Kraegar', before: '4:10', after: '4:00', sense: 'better' },
+      { label: `${MOLTEN.name} #2`, before: '2:40', after: '2:29', sense: 'better' },
+    ]);
+  });
+
+  it('should show each turret that changes, a later one as worse (Mazar 2026-12-02)', () => {
+    const before = run(600, [[TURRET.id, 347], [TURRET.id, 400]]);
+    const after = run(600, [[TURRET.id, 298], [TURRET.id, 415]]);
+
+    const rows = compare(before, after);
+
+    expect(rows).toEqual([
+      { label: TURRET.name, before: '5:47', after: '4:58', sense: 'better' },
+      { label: `${TURRET.name} #2`, before: '6:40', after: '6:55', sense: 'worse' },
+    ]);
   });
 
   it('should keep the rows that get worse when more than 8 rows change', () => {

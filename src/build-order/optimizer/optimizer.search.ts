@@ -6,7 +6,15 @@ import {
   SEEDING_SHARE,
   TOURNAMENT_SIZE,
 } from './optimizer.constants.ts';
-import { evaluate, scoreBuild, toFinishedBuild, withCleanClickTimes, withoutLoopTimes, withoutUselessSupply } from './optimizer.evaluate.ts';
+import {
+  evaluate,
+  scoreBuild,
+  toFinishedBuild,
+  withCleanClickTimes,
+  withoutLoopTimes,
+  withoutUselessSupply,
+  withTurretsAfterUnits,
+} from './optimizer.evaluate.ts';
 import { toGenomeKey } from './optimizer.genome.ts';
 import { crossover, mutate } from './optimizer.operators.ts';
 import { toProblem } from './optimizer.problem.ts';
@@ -147,13 +155,14 @@ export const isSearchOver = ({ noGain }: Pick<IslandProgress, 'noGain'>, elapsed
 
 // The build of the best genome after the finishing pass; the original build when no candidate is valid. Rework: the
 // best build of its Optimize search when higher. Optimize and Rework: without the added supply buildings it never needs
-// (lot 9). Rework: only the click times that hold, the same simulation (Kieirra 2026-11-30).
+// (lot 9), each Legion turret clicked once its unit is out (Mazar 2026-12-02). Rework: only the click times that hold, the
+// same simulation (Kieirra 2026-11-30).
 export const toBestBuild = (island: Island) => {
   const { build } = evaluate(island.best.genome, island.problem);
   const best = build ? toFinishedBuild(build, island.problem) : { build: island.problem.base, ...REFUSED };
   const kept = island.seeded && compareFitness(island.seeded, best) > 0 ? island.seeded : best;
   if (kept.score === -Infinity) return kept;
-  const finished = withoutUselessSupply(kept, island.problem);
+  const finished = withTurretsAfterUnits(withoutUselessSupply(kept, island.problem), island.problem);
   return island.problem.mode === 'rework' ? withCleanClickTimes(finished, island.problem) : finished;
 };
 

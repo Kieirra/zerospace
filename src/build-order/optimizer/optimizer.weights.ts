@@ -38,7 +38,7 @@ export const toRankedWeight = (entity: BuildEntity, techDepths: ReadonlyMap<stri
 export const toPriorityId = (entity: BuildEntity, techDepths: ReadonlyMap<string, number>): PriorityId | undefined => {
   if (entity.category === 'hero') return 'heroes';
   if (isUnitLike(entity)) return (techDepths.get(entity.id) ?? 0) >= HIGH_TECH_DEPTH ? 'high-tech' : 'low-tech';
-  if (entity.category === 'research' || entity.category === 'transformation') return 'researches';
+  if (isResearchLike(entity)) return 'researches';
   if (entity.category === 'harvester') return 'harvesters';
   return entity.economy?.kind === 'hexite-base' ? 'bases' : undefined;
 };
@@ -48,10 +48,13 @@ export const toPriorityId = (entity: BuildEntity, techDepths: ReadonlyMap<string
 export const toWeight = (entity: BuildEntity, techDepths: ReadonlyMap<string, number>) => {
   if (entity.duration === null) return 0;
   if (isUnitLike(entity)) return toUnitWeight(entity, techDepths);
-  if (entity.category === 'research' || entity.category === 'transformation') return RESEARCH_WEIGHT;
+  if (isResearchLike(entity)) return RESEARCH_WEIGHT;
   if (entity.category === 'harvester') return HARVESTER_WEIGHT;
   return entity.economy?.kind === 'hexite-base' ? BASE_WEIGHT : 0;
 };
+
+// A turret weighs as a research (Mazar 2026-12-02): a goal of the player the search never delays for free.
+const isResearchLike = ({ category }: BuildEntity) => category === 'research' || category === 'transformation' || category === 'turret';
 
 const toUnitWeight = (entity: BuildEntity, techDepths: ReadonlyMap<string, number>) => {
   const fluxBonus = Math.min(UNIT_WEIGHT.maxFluxBonus, entity.cost.flux / UNIT_WEIGHT.fluxDivisor);
