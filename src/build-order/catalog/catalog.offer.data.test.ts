@@ -29,28 +29,57 @@ const BUILDING_UNITS = ['the-legion/unit/dreadnought', 'the-legion/unit/terror-t
 const NO_LOCATION: Record<string, string[]> = {
   protectorate: ['veterancy'],
   grell: ['biomass-healing'],
-  'the-legion': [
-    'anti-air-missile-turret',
-    'bomb-bay',
-    'command-module',
-    'dreadnought-shield-generator',
-    'flame-turret',
-    'gatling-gun',
-    'pulseforge-accelerator',
-    'shield-generator',
-  ],
-  'the-xol': ['defiant', 'echo', 'eradicator', 'gravitron', 'paradox', 'roller', 'spectron', 'synapse', 'xyther'].map((unit) => `molten-${unit}`),
+  // Only a tier 1 unit can be molten (Mazar 2026-11-21): the forms of the merges are left out.
+  'the-xol': ['defiant', 'echo', 'eradicator', 'gravitron', 'paradox', 'synapse'].map((unit) => `molten-${unit}`),
 };
 
-describe('Side catalogs: upgrades done on a unit (Kieirra 2026-11-19)', () => {
+// Upgrades done on a unit, offered on the unit (Mazar 2026-11-21): the Legion turrets and the Xol molten forms.
+const UNIT_UPGRADES: Record<string, { category: BuildEntity['category']; slugs: string[] }> = {
+  'the-legion': {
+    category: 'turret',
+    slugs: [
+      'anti-air-missile-turret',
+      'bomb-bay',
+      'command-module',
+      'dreadnought-shield-generator',
+      'flame-turret',
+      'gatling-gun',
+      'pulseforge-accelerator',
+      'shield-generator',
+    ],
+  },
+  'the-xol': {
+    category: 'molten',
+    slugs: ['roller', 'spectron', 'xyther'].map((unit) => `molten-${unit}`),
+  },
+};
+
+describe('Side catalogs: upgrades done on a unit (Kieirra 2026-11-19, Mazar 2026-11-21)', () => {
   it.each(SIDE_IDS)('should leave out of %s the research no building can host, and only those', (sideId) => {
     const all = allOf(sideId);
-    const without = all.filter(({ category }) => category === 'research').filter((research) => locationOf(research, all) === undefined);
+    const unitUpgrades = UNIT_UPGRADES[sideId]?.slugs ?? [];
+    const without = all
+      .filter(({ category }) => category === 'research')
+      .filter((research) => locationOf(research, all) === undefined && !unitUpgrades.includes(slugOf(research.id)));
     const offeredIds = new Set(getCatalog(sideId).entities.map(({ id }) => id));
 
     expect(without.map(({ id }) => slugOf(id)).sort()).toEqual((NO_LOCATION[sideId] ?? []).sort());
     expect(without.filter(({ id }) => offeredIds.has(id))).toEqual([]);
     expect(all.filter(({ id }) => !offeredIds.has(id) && !BUILDING_UNITS.includes(id))).toEqual(without);
+  });
+
+  it.each(Object.entries(UNIT_UPGRADES))('should offer the upgrades done on a unit of %s in their own category', (sideId, { category, slugs }) => {
+    const offered = getCatalog(sideId).entities.filter((entity) => entity.category === category);
+
+    expect(offered.map(({ id }) => slugOf(id)).sort()).toEqual([...slugs].sort());
+  });
+
+  it.each([
+    ['roller', 50],
+    ['xyther', 100],
+    ['spectron', 100],
+  ])('should make a %s molten for %i Molten Core energy', (unit, energy) => {
+    expect(getCatalog('the-xol').entities.find(({ id }) => id === `the-xol/upgrade/molten-${unit}`)?.moltenEnergy).toBe(energy);
   });
 
   it.each(SIDE_IDS)('should give a research location to every research %s offers', (sideId) => {
@@ -63,22 +92,19 @@ describe('Side catalogs: upgrades done on a unit (Kieirra 2026-11-19)', () => {
     const opened = resolveBuildLink(
       {
         dataVersion: STEAM_BUILD_ID,
-        factionId: 'the-legion',
+        factionId: 'grell',
         mercenaryId: null,
         heroRef: null,
         title: '',
         author: '',
-        timed: [
-          { ref: 'b.citadel', at: 0, producerIndex: null },
-          { ref: 'r.bomb-bay', at: 60, producerIndex: null },
-        ],
+        timed: [{ ref: 'r.biomass-healing', at: 60, producerIndex: null }],
         queued: [],
       },
-      getCatalog('the-legion'),
+      getCatalog('grell'),
       null,
     );
 
-    expect(opened.build.timed.map(({ entityId }) => entityId)).toEqual(['the-legion/building/citadel']);
+    expect(opened.build.timed).toEqual([]);
   });
 });
 

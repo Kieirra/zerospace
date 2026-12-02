@@ -154,6 +154,41 @@ describe('Link v3: tolerant resolution', () => {
   });
 });
 
+// Upgrades done on a unit (Mazar 2026-11-21): a turret or a molten form pinned on a building that cannot take it.
+describe('Link v3: unit upgrade pinned on a wrong building', () => {
+  const resolveSide = (factionId: string, fields: Partial<BuildLink>) =>
+    resolveBuildLink(toLink({ factionId, mercenaryId: null, heroRef: null, ...fields }), getCatalog(factionId), null);
+
+  it('should put a turret pinned on a building that is no unit with turrets back to Auto', () => {
+    const { build } = resolveSide('the-legion', {
+      timed: [
+        { ref: 'b.barracks', at: 0, producerIndex: null },
+        { ref: 'b.terror-tank', at: 200, producerIndex: null },
+        { ref: 'r.flame-turret', at: 340, producerIndex: 0 },
+        { ref: 'r.flame-turret', at: 360, producerIndex: 1 },
+      ],
+    });
+
+    expect(build.timed.filter(({ entityId }) => entityId.endsWith('flame-turret')).map(({ producerUid }) => producerUid)).toEqual([undefined, 's2']);
+  });
+
+  it('should put a molten form pinned on a building that is no Molten Core back to Auto', () => {
+    const { build } = resolveSide('the-xol', {
+      timed: [
+        { ref: 'b.xyther-assembler', at: 5, producerIndex: null },
+        { ref: 'b.molten-core', at: 55, producerIndex: null },
+      ],
+      queued: [
+        { ref: 'u.xyther', producerIndex: null, at: null },
+        { ref: 'r.molten-xyther', producerIndex: 0, at: null },
+        { ref: 'r.molten-xyther', producerIndex: 1, at: null },
+      ],
+    });
+
+    expect(build.queued.filter(({ entityId }) => entityId.endsWith('molten-xyther')).map(({ producerUid }) => producerUid)).toEqual([undefined, 's2']);
+  });
+});
+
 describe('Link v3: steps prioritized with ★ (US-010, lot 8)', () => {
   it('should give back the ★ of a build in their order, timed and queued', () => {
     const ranks: Record<string, number> = { s9: 1, s3: 2, s7: 3 };

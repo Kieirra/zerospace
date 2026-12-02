@@ -1,4 +1,4 @@
-import { KIND_COLORS } from '../build-order.constants.ts';
+import { KIND_COLORS, LAVA_COLORS } from '../build-order.constants.ts';
 import type { CSSProperties } from 'react';
 import type { BuildEntity, EntityCategory } from '../build-order.types.ts';
 
@@ -37,4 +37,6 @@ const TYPE_SHAPES: Record<EntityCategory, CSSProperties> = {
   event: MISC_SHAPE,
   merge: UNIT_SHAPE,
   replicate: UNIT_SHAPE,
+  turret: { width: 12, height: 12, border: `1.5px solid ${KIND_COLORS.research}` },
+  molten: { ...UNIT_SHAPE, background: `linear-gradient(180deg, ${LAVA_COLORS.glow}, ${KIND_COLORS.molten})` },
 };

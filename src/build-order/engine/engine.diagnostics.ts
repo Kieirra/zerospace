@@ -11,8 +11,13 @@ export type NeverStartsCause =
   | { kind: 'earlier-order' }
   | { kind: 'stack' }
   // A merge without its inputs, a Replicate copy without a free target (US-009).
-  | { kind: 'units'; missing: { name: string; count: number }[] }
-  | { kind: 'replicate-target'; name: string };
+  // `molten`: how many of the missing units a molten form took (Mazar 2026-12-02).
+  | { kind: 'units'; missing: { name: string; count: number; molten?: number }[] }
+  | { kind: 'replicate-target'; name: string }
+  // A molten form without a unit not molten yet (Mazar 2026-11-21).
+  | { kind: 'molten-target'; name: string }
+  // A molten form waiting for Molten Core energy (Mazar 2026-12-02).
+  | { kind: 'molten-energy' };
 
 const DIAGNOSTIC_SEVERITY: Record<DiagnosticCode, DiagnosticSeverity> = {
   'missing-requirement': 'error',
@@ -24,6 +29,7 @@ const DIAGNOSTIC_SEVERITY: Record<DiagnosticCode, DiagnosticSeverity> = {
   'unknown-entity': 'error',
   'never-starts': 'error',
   'harvester-cap': 'error',
+  'turret-slots': 'error',
   'hero-not-in-pool': 'error',
   'hero-already-picked': 'error',
   'hero-duplicate': 'error',
@@ -85,6 +91,7 @@ export const ownerLimit = (name: string, limit: number) =>
 export const energyNotChecked = (total: number) =>
   toDiagnostic('energy-not-checked', `Top bar energy not checked: ${formatAmount(total)} spent by Replicate.`);
 
+
 export const unknownEntity = () => toDiagnostic('unknown-entity', 'Not in the current game data.');
 
 export const neverStarts = (cause: NeverStartsCause) => toDiagnostic('never-starts', `Never starts: ${toCause(cause)}.`);
@@ -94,6 +101,18 @@ export const harvesterCap = (max: number, nodes: number, perNode: number) =>
     'harvester-cap',
     `Harvester limit reached: at most ${max} (${nodes} Flux nodes × ${perNode} per node), extra harvesters are ignored.`,
   );
+
+// More turrets than the units of the build take (Terror Tank 4, Dreadnought 2): the extra ones never start.
+export const turretSlots = (unitName: string, units: number, max: number) =>
+  toDiagnostic(
+    'turret-slots',
+    units === 0
+      ? `No ${unitName} to install it on.`
+      : `Turret limit reached: ${units} ${unitName} × ${max} turrets, no place left for this one.`,
+  );
+
+// A turret pinned on a unit whose places are all taken (Mazar 2026-11-21): it never starts. Wording of Mazar 2026-12-02.
+export const turretUnitFull = (unitLabel: string, max: number) => toDiagnostic('turret-slots', `${unitLabel} is full (${max}/${max}).`);
 
 export const unknownResearchLocation = () =>
   toDiagnostic('unknown-research-location', 'Research location unknown: timing not checked.');
@@ -131,6 +150,7 @@ export const heroNotBuildable = () =>
   toDiagnostic('hero-not-buildable', 'Heroes are picked at match start for this faction.');
 
 
+
 export const unknownStackRule = (max: number) =>
   toDiagnostic(
     'unknown-stack-rule',
@@ -162,8 +182,20 @@ const toCause = (cause: NeverStartsCause) => {
     case 'stack':
       return 'never a mercenary slot';
     case 'units':
-      return `${joinNames(cause.missing.map(({ name, count }) => `${count} ${name}`), 'and')} missing`;
+      return `${joinNames(cause.missing.map(({ name, count }) => `${count} ${name}`), 'and')} missing${toTurnedMolten(cause.missing)}`;
     case 'replicate-target':
       return `no ${cause.name} to replicate`;
+    case 'molten-target':
+      return `no ${cause.name} left to make molten`;
+    case 'molten-energy':
+      return 'never enough Molten Core energy';
   }
+};
+
+// ' (1 turned Molten)', or by name when the merge misses several unit types: ' (1 Xyther turned Molten)'.
+const toTurnedMolten = (missing: { name: string; count: number; molten?: number }[]) => {
+  const turned = missing.flatMap(({ name, molten }) => (molten ? [{ name, molten }] : []));
+  if (turned.length === 0) return '';
+  const counts = missing.length === 1 ? turned.map(({ molten }) => `${molten}`) : turned.map(({ name, molten }) => `${molten} ${name}`);
+  return ` (${joinNames(counts, 'and')} turned Molten)`;
 };

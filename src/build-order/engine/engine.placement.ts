@@ -1,4 +1,4 @@
-import { canProduce, toLaneProducers, toStepKind } from '../build-order.helpers.ts';
+import { canProduce, isArmyStep, isMoltenSiteOf, isOnBuildingStep, toLaneProducers, toStepKind } from '../build-order.helpers.ts';
 import { missingProducer, unknownProducer, unknownResearchLocation, wrongProducer } from './engine.diagnostics.ts';
 import { getResearchLocation } from './engine.research-location.ts';
 import type { LaneProducer } from '../build-order.helpers.ts';
@@ -24,8 +24,9 @@ export const toBuildScope = (build: Build, catalog: BuildCatalog): BuildScope =>
   return { lanes, available: new Set(lanes.flatMap(({ entity, transformedInto }) => [entity.id, ...transformedInto])) };
 };
 
-// Without a producer in the data or in the build, the order stays outside any thread (shown on the base lane). A merge
-// or a Replicate copy has none by design (US-009): its lane is the one of its inputs.
+// Without a producer in the data or in the build, the order stays outside any thread (shown on the base lane). A merge,
+// a molten form or a Replicate copy has none by design (US-009): its lane is the one of its units. A molten form may be
+// pinned on one Molten Core of the build (Mazar 2026-11-21), outside any thread still.
 export const resolvePlacement = (
   entity: BuildEntity,
   producerUid: string | undefined,
@@ -33,7 +34,11 @@ export const resolvePlacement = (
   scope: BuildScope,
   diagnostics: Diagnostic[],
 ): Placement => {
-  if (entity.category === 'merge' || entity.category === 'replicate') return { producerIds: [] };
+  if (entity.category === 'molten') {
+    const sites = scope.lanes.filter((lane) => isMoltenSiteOf(entity, lane.entity.id));
+    return { producerIds: [], producerUid: toPinnedUid(producerUid, sites, scope, diagnostics) };
+  }
+  if (isArmyStep(entity) || entity.category === 'replicate') return { producerIds: [] };
   if (toStepKind(entity) === 'queued') {
     if (entity.producedBy.length === 0) {
       diagnostics.push(unknownProducer());
@@ -43,21 +48,19 @@ export const resolvePlacement = (
     if (capable.length === 0) return toMissing(entity.producedBy, context, diagnostics);
     return { producerIds: entity.producedBy, thread: 'production', producerUid: toPinnedUid(producerUid, capable, scope, diagnostics) };
   }
-  if (entity.category !== 'research' && entity.category !== 'transformation') return { producerIds: [] };
+  if (entity.category !== 'research' && !isOnBuildingStep(entity)) return { producerIds: [] };
   const location = getResearchLocation(entity, context.catalog, context.values.researchLocations);
   if (location === undefined) {
     diagnostics.push(unknownResearchLocation());
     return { producerIds: [] };
   }
-  const isTransformation = entity.category === 'transformation';
-  const capable = scope.lanes.filter(
-    (lane) => lane.entity.id === location || (!isTransformation && lane.transformedInto.includes(location)),
-  );
+  const isPinnable = isOnBuildingStep(entity);
+  const capable = scope.lanes.filter((lane) => lane.entity.id === location || (!isPinnable && lane.transformedInto.includes(location)));
   if (capable.length === 0) return toMissing([location], context, diagnostics);
   return {
     producerIds: [location],
     thread: 'research',
-    producerUid: isTransformation ? toPinnedUid(producerUid, capable, scope, diagnostics) : undefined,
+    producerUid: isPinnable ? toPinnedUid(producerUid, capable, scope, diagnostics) : undefined,
   };
 };
 

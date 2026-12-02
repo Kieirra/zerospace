@@ -4,7 +4,7 @@ import { hasStack } from './engine.mercenaries.ts';
 import { flushWait, insertSorted, isChainHeld } from './engine.order-lists.ts';
 import { requeueRepeats } from './engine.repeat.ts';
 import { startOrders, toStartComparator } from './engine.starts.ts';
-import { areRequirementsReady, findFirstInLaneOrder, isReadyProducer } from './engine.state.ts';
+import { areRequirementsReady, findFirstInLaneOrder, isPinnedSiteReady, isReadyProducer } from './engine.state.ts';
 import type { InstanceState, OrderState, SimulationState } from './engine.internal.types.ts';
 import type { SimulationContext } from './engine.types.ts';
 
@@ -95,7 +95,7 @@ const releaseQueued = (state: SimulationState, context: SimulationContext) => {
     if (isBeforeItsTime(order, state) || isChainHeld(order)) return true;
     const isReleased = tryRelease(order, state, context, heldLanes);
     if (isReleased) released += 1;
-    else if (order.plan.producerUid !== undefined) heldLanes.add(order.plan.producerUid);
+    else if (order.plan.producerUid !== undefined && order.plan.thread !== undefined) heldLanes.add(order.plan.producerUid);
     return !isReleased;
   });
   return released;
@@ -110,7 +110,7 @@ const release = (order: OrderState, state: SimulationState, context: SimulationC
 
 const tryRelease = (order: OrderState, state: SimulationState, context: SimulationContext, heldLanes: Set<string>) => {
   const { plan } = order;
-  if (!areRequirementsReady(order, state)) return false;
+  if (!areRequirementsReady(order, state) || !isPinnedSiteReady(order, state)) return false;
   if (plan.thread !== undefined) {
     const instance = plan.producerUid === undefined ? findAutoInstance(order, state) : findPinnedInstance(order, state, heldLanes);
     if (!instance) return false;

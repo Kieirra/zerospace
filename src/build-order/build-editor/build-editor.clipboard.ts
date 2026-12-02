@@ -1,4 +1,4 @@
-import { canProduceOn, toLaneProducers } from '../build-order.helpers.ts';
+import { canProduceOn, isArmyStep, toLaneProducers } from '../build-order.helpers.ts';
 import { REPLICATE_UID } from '../build-order.types.ts';
 import { MAX_STEPS } from '../link/link.constants.ts';
 import { resolveRules } from '../rules/rules.helpers.ts';
@@ -44,31 +44,31 @@ export const toPastedSteps = (build: Build, clip: ClipboardSteps, target: PasteT
   const { kept, uids } = plan;
   const offset = (target.at ?? toLatestAt(build)) - Math.min(...kept.timed.map(({ at }) => at));
   const laneUids = new Set(toLaneProducers(build, catalog).map(({ uid }) => uid));
-  const isPinnable = (step: QueuedStep) => step.producerUid !== REPLICATE_UID && catalog.get(step.entityId)?.category !== 'merge';
+  const isPinnable = (step: QueuedStep) => {
+    const entity = catalog.get(step.entityId);
+    return step.producerUid !== REPLICATE_UID && !(entity && isArmyStep(entity));
+  };
   const canGoOnHovered = (step: QueuedStep) => {
     const entity = catalog.get(step.entityId);
     return target.laneUid !== null && entity !== undefined && canProduceOn(entity, target.laneUid, build, catalog);
   };
   const pinnable = kept.queued.filter(isPinnable);
   const hovered = pinnable.length > 0 && pinnable.every(canGoOnHovered) ? (target.laneUid ?? undefined) : undefined;
+  const copyUid = toCopyUids(kept, uids);
   const timed = kept.timed.map((step, index) =>
     withOptional<TimedStep, 'producerUid'>(
       { uid: uids[index], entityId: step.entityId, at: clampAt(step.at + offset) },
       'producerUid',
-      keepLane(step.producerUid, laneUids),
+      toCopiedProducerUid(step, copyUid, catalog) ?? keepLane(step.producerUid, laneUids),
     ),
   );
-  const queued = kept.queued.map((step, index) =>
-    withOptional(
-      withOptional(
-        withOptional<QueuedStep, 'at'>({ uid: uids[kept.timed.length + index], entityId: step.entityId }, 'at', step.at),
-        'repeat',
-        step.repeat,
-      ),
-      'producerUid',
-      isPinnable(step) ? (hovered ?? keepLane(step.producerUid, laneUids)) : keepLane(step.producerUid, laneUids),
-    ),
-  );
+  const toProducerUid = (step: QueuedStep) =>
+    toCopiedProducerUid(step, copyUid, catalog) ?? (isPinnable(step) ? (hovered ?? keepLane(step.producerUid, laneUids)) : keepLane(step.producerUid, laneUids));
+  const queued = kept.queued.map((step, index) => {
+    const copy = withOptional<QueuedStep, 'at'>({ uid: uids[kept.timed.length + index], entityId: step.entityId }, 'at', step.at);
+    const pinned = withOptional(withOptional(copy, 'repeat', step.repeat), 'producerUid', toProducerUid(step));
+    return withOptional(withOptional(pinned, 'unitUid', toCopiedUnitUid(step, copyUid)), 'copyMolten', step.copyMolten);
+  });
   return {
     status: 'ok',
     build: { ...build, timed: sortTimed([...build.timed, ...timed]), queued: [...build.queued, ...queued] },
@@ -82,11 +82,13 @@ export const toDuplicatedSteps = (build: Build, uids: string[], catalog: BuildCa
   const plan = toCopyPlan(build, toClipboardSteps(build, uids), catalog);
   if (plan.status !== 'copy') return plan;
   const { kept, uids: newUids } = plan;
-  const copyUid = new Map(kept.queued.map(({ uid }, index) => [uid, newUids[kept.timed.length + index]]));
-  const timed = kept.timed.map((step, index) => ({ ...step, uid: newUids[index] }));
+  const copyUid = toCopyUids(kept, newUids);
+  const timed = kept.timed.map((step, index) => withOptional({ ...step, uid: newUids[index] }, 'producerUid', toCopiedProducerUid(step, copyUid, catalog) ?? step.producerUid));
   const queued = build.queued.flatMap((step) => {
     const uid = copyUid.get(step.uid);
-    return uid === undefined ? [step] : [step, { ...step, uid }];
+    if (uid === undefined) return [step];
+    const pinned = withOptional({ ...step, uid }, 'producerUid', toCopiedProducerUid(step, copyUid, catalog) ?? step.producerUid);
+    return [step, withOptional(pinned, 'unitUid', toCopiedUnitUid(step, copyUid))];
   });
   return { status: 'ok', build: { ...build, timed: sortTimed([...build.timed, ...timed]), queued }, addedUids: newUids, skippedCount: kept.skippedCount };
 };
@@ -113,6 +115,21 @@ const toAllowedSteps = (build: Build, clip: ClipboardSteps, catalog: BuildCatalo
   const queued = clip.queued.filter((step) => isAllowed(catalog.get(step.entityId)));
   return { timed, queued, skippedCount: clip.timed.length + clip.queued.length - timed.length - queued.length };
 };
+
+// Old uid → uid of its copy, the timed steps first, as `createStepUids` gave them.
+const toCopyUids = (kept: { timed: TimedStep[]; queued: QueuedStep[] }, uids: string[]) =>
+  new Map([...kept.timed, ...kept.queued].map(({ uid }, index) => [uid, uids[index]]));
+
+// A turret or a molten form copied with the unit or the Molten Core it is pinned on goes on the copy of it (Mazar
+// 2026-12-02); a unit keeps the paste rules of its lane.
+const toCopiedProducerUid = ({ entityId, producerUid }: TimedStep | QueuedStep, copyUid: ReadonlyMap<string, string>, catalog: BuildCatalog) => {
+  const category = catalog.get(entityId)?.category;
+  return producerUid === undefined || (category !== 'turret' && category !== 'molten') ? undefined : copyUid.get(producerUid);
+};
+
+// A molten form copied with its unit is linked to the copy of that unit, else to none (Mazar 2026-12-02).
+const toCopiedUnitUid = ({ unitUid }: QueuedStep, copyUid: ReadonlyMap<string, string>) =>
+  unitUid === undefined ? undefined : copyUid.get(unitUid);
 
 const keepLane = (producerUid: string | undefined, laneUids: Set<string>) =>
   producerUid !== undefined && (laneUids.has(producerUid) || producerUid === REPLICATE_UID) ? producerUid : undefined;

@@ -2,8 +2,8 @@ import { getResearchLocation } from '../engine/engine.research-location.ts';
 import { RESEARCH_LOCATIONS } from '../game-data/game-data.constants.ts';
 import type { BuildEntity } from '../build-order.types.ts';
 
-// What the tool offers of a side (Kieirra 2026-11-19). A research no building can host is left out for now: the
-// upgrades done on a unit (Terror Tank, Dreadnought, Xol molten units…), whose units are no lanes. A unit made only by
+// What the tool offers of a side (Kieirra 2026-11-19). A research no building can host is left out for now (Grell
+// Biomass Healing, Protectorate Veterancy); the turrets and the molten forms are no researches (Mazar 2026-11-21). A unit made only by
 // the building of its name is that building (Dreadnought, Terror Tank, Strider): the unit is left out, the building
 // takes its supply and keeps its own cost and time. Offered entities sharing a name tell apart by their display name,
 // `name` unchanged (D4): the upgraded entity, else the kind ('Performance Enhancers (Steelsworn)').

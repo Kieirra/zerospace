@@ -1,6 +1,7 @@
+import { toUpgradedUnitId } from '../catalog/catalog.unit-upgrades.ts';
 import { toArmyTiming, toMissingInputs } from './engine.army.ts';
 import { MISC_LANE_ID, WAIT_REASONS } from './engine.constants.ts';
-import { neverApplies, neverStarts, unknownStackRule, withHeroStart, withStep } from './engine.diagnostics.ts';
+import { neverApplies, neverStarts, turretSlots, turretUnitFull, unknownStackRule, withHeroStart, withStep } from './engine.diagnostics.ts';
 import { getSupplyCap, isSupplyChecked, toSeconds } from './engine.economy.ts';
 import { getOrderCost } from './engine.effects.ts';
 import { getMissingResource } from './engine.starts.ts';
@@ -67,6 +68,7 @@ const toOrderTiming = (order: OrderState, state: SimulationState, context: Simul
   startAt: toOptionalSeconds(order.startTick),
   endAt: toOptionalSeconds(order.endTick),
   waits: toWaitSeconds(order.waits),
+  ...(order.siteLaneId && { siteLaneId: order.siteLaneId }),
   ...toArmyTiming(order, state),
 });
 
@@ -74,6 +76,10 @@ const toOrderTiming = (order: OrderState, state: SimulationState, context: Simul
 const toOrderLaneId = (order: OrderState, state: SimulationState, context: SimulationContext) => {
   if (order.laneId !== undefined) return order.laneId;
   if (order.entity.category === 'merge' || order.entity.category === 'replicate') return toFallbackLaneId(order.entity, state, context);
+  if (order.entity.category === 'molten') return toFallbackLaneId({ id: toUpgradedUnitId(order.entity) }, state, context);
+  // A turret that never starts shows on its pinned unit (Mazar 2026-11-21).
+  const pinned = order.entity.category === 'turret' && !order.producer ? toPinnedInstance(order, state) : undefined;
+  if (pinned) return toLaneId(pinned);
   const instance = order.producer ?? order.created ?? (order.plan.thread === undefined ? state.instances.find(({ isStarting }) => isStarting) : undefined);
   return instance ? toLaneId(instance) : null;
 };
@@ -88,7 +94,7 @@ const toStepTiming = (plan: PlannedStep, state: SimulationState, context: Simula
   const diagnostics = [
     ...plan.diagnostics.map((diagnostic) => withHeroStart(diagnostic, firstStart)),
     ...(order?.isBeyondStacks ? [unknownStackRule(context.values.mercenaryMaxStacks.value ?? 0)] : []),
-    ...(order && isNotStarted ? [neverStarts(getNeverStartsCause(order, state, context))] : []),
+    ...(order && isNotStarted ? toNotStartedDiagnostics(order, plan, state, context) : []),
   ];
   return {
     stepUid: plan.uid,
@@ -100,6 +106,36 @@ const toStepTiming = (plan: PlannedStep, state: SimulationState, context: Simula
   };
 };
 
+// A turret pinned on a unit left full tells that unit; one in Auto, every unit of the build left full.
+const toNotStartedDiagnostics = (order: OrderState, plan: PlannedStep, state: SimulationState, context: SimulationContext) => {
+  if (plan.diagnostics.some(({ code }) => code === 'turret-slots')) return [];
+  const full = toFullTurretUnit(order, state);
+  if (full) return [turretUnitFull(toLane(full, state, context).label, full.maxTurrets)];
+  const limit = toTurretLimit(order, plan, state, context);
+  if (limit) return [limit];
+  return [neverStarts(getNeverStartsCause(order, state, context))];
+};
+
+// A turret in Auto that never starts while every unit of the build that takes it is out and full (Mazar 2026-11-21).
+const toTurretLimit = ({ entity }: OrderState, plan: PlannedStep, state: SimulationState, context: SimulationContext) => {
+  if (entity.category !== 'turret' || plan.producerUid !== undefined) return undefined;
+  const buildingId = toUpgradedUnitId(entity);
+  const units = state.instances.filter(({ ids }) => ids.has(buildingId));
+  const planned = state.orders.filter((order) => order.entity.id === buildingId).length;
+  const max = context.catalog.get(buildingId)?.maxTurrets ?? 0;
+  if (units.length === 0 || units.length < planned || units.some(({ turretCount }) => turretCount < max)) return undefined;
+  return turretSlots(context.catalog.get(buildingId)?.name ?? buildingId, units.length, max);
+};
+
+// Pinned unit of a turret, when all its places are taken.
+const toFullTurretUnit = (order: OrderState, state: SimulationState) => {
+  const pinned = order.entity.category === 'turret' ? toPinnedInstance(order, state) : undefined;
+  return pinned && pinned.turretCount >= pinned.maxTurrets ? pinned : undefined;
+};
+
+const toPinnedInstance = ({ plan }: OrderState, state: SimulationState) =>
+  plan.producerUid === undefined ? undefined : state.instanceByUid.get(plan.producerUid);
+
 const getNeverStartsCause = (order: OrderState, state: SimulationState, context: SimulationContext): NeverStartsCause => {
   if (order.clickTick === undefined) return { kind: isRecruit(order) ? 'stack' : 'no-producer' };
   if (order.lastWait === 'supply') {
@@ -109,6 +145,7 @@ const getNeverStartsCause = (order: OrderState, state: SimulationState, context:
   if (order.lastWait === 'requirement') return { kind: 'requirement' };
   if (order.lastWait === 'stack') return { kind: 'stack' };
   if (order.lastWait === 'units') return toUnitsCause(order, state, context);
+  if (order.lastWait === 'energy') return { kind: 'molten-energy' };
   const cost = getOrderCost(order.entity, state);
   const missing = getMissingResource(state.bank, cost);
   if (order.lastWait === 'reserved' || missing === undefined) return { kind: 'earlier-order' };
@@ -116,10 +153,15 @@ const getNeverStartsCause = (order: OrderState, state: SimulationState, context:
 };
 
 // A merge without its inputs, by input type in recipe order; a copy without a free unit of its target (US-009).
-const toUnitsCause = ({ entity }: OrderState, state: SimulationState, context: SimulationContext): NeverStartsCause =>
-  entity.category === 'replicate'
-    ? { kind: 'replicate-target', name: entity.name }
-    : { kind: 'units', missing: toMissingInputs(state, entity).map(({ entityId, count }) => ({ name: context.catalog.get(entityId)?.name ?? entityId, count })) };
+const toUnitsCause = ({ entity, plan }: OrderState, state: SimulationState, context: SimulationContext): NeverStartsCause => {
+  if (entity.category === 'molten') return { kind: 'molten-target', name: context.catalog.get(toUpgradedUnitId(entity))?.name ?? entity.name };
+  return entity.category === 'replicate'
+    ? { kind: 'replicate-target', name: plan.copyMolten ? `Molten ${entity.name}` : entity.name }
+    : {
+        kind: 'units',
+        missing: toMissingInputs(state, entity).map(({ entityId, ...counts }) => ({ name: context.catalog.get(entityId)?.name ?? entityId, ...counts })),
+      };
+};
 
 // A talent or an event (US-008) on the Misc lane: clicked at its time, applied at once, else never (Reinforcements).
 const toEffectStepTiming = (plan: PlannedStep, state: SimulationState): StepTiming => {
@@ -189,7 +231,28 @@ const toLane = (instance: InstanceState, state: SimulationState, context: Simula
     startAt: toSeconds(instance.startTick),
     readyAt: toSeconds(instance.readyTick),
     idle: getIdle(instance, state).map(({ from, to }) => ({ from: toSeconds(from), to: toSeconds(to) })),
-    ...(instance.stacks ? { stacks: toStackGauge(instance.stacks) } : {}),
+    ...(instance.stacks ? { stacks: toLaneStacks(instance, instance.stacks, context) } : {}),
+    ...(instance.energy === undefined ? {} : { energy: toEnergyGauge(instance, context) }),
+    ...(instance.maxTurrets > 0 ? { turrets: { count: instance.turretCount, max: instance.maxTurrets } } : {}),
+  };
+};
+
+// Stacks of a mercenary building, else production charges of a faction building (Xol producers).
+const toLaneStacks = (instance: InstanceState, stacks: NonNullable<InstanceState['stacks']>, context: SimulationContext) => {
+  const gauge = toStackGauge(stacks);
+  return context.catalog.get(instance.originalEntityId)?.category === 'mercenary-building' ? gauge : { ...gauge, isProductionCharge: true as const };
+};
+
+// Its starting energy when its construction ends, then each spend and each gain (Mazar 2026-12-02).
+const toEnergyGauge = (instance: InstanceState, context: SimulationContext) => {
+  const entity = context.catalog.get(instance.originalEntityId);
+  const max = entity?.energyMax ?? 0;
+  return {
+    max,
+    points: [
+      { t: toSeconds(instance.readyTick), value: entity?.energyStart ?? max },
+      ...(instance.energyPoints ?? []).map(({ tick, left }) => ({ t: toSeconds(tick), value: left })),
+    ],
   };
 };
 

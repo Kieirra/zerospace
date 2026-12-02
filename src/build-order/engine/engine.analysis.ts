@@ -1,4 +1,5 @@
 import { canRepeat, isBuildingCategory, isMiscCategory, toBuildingCopies, toLaneOrder } from '../build-order.helpers.ts';
+import { toUpgradedUnitId } from '../catalog/catalog.unit-upgrades.ts';
 import { EXCLUSIVE_GROUP_LIMITS } from '../game-data/game-data.constants.ts';
 import {
   duplicateMercenaryBuilding,
@@ -7,6 +8,7 @@ import {
   exclusiveResearch,
   harvesterCap,
   missingRequirement,
+  turretSlots,
   unknownDuration,
   unknownEntity,
 } from './engine.diagnostics.ts';
@@ -87,6 +89,8 @@ interface Tracker {
   groupAt: Map<string, { name: string; at: number }[]>;
   mercenaryAt: Map<string, number[]>;
   harvesterCounts: Map<string, number>;
+  // Turrets by building of their unit, and by pinned lane.
+  turretCounts: Map<string, number>;
   // Paid heroes, entity id → uid of the step.
   heroUids: Map<string, string>;
   talentIds: Set<string>;
@@ -112,6 +116,7 @@ const createTracker = (): Tracker => ({
   groupAt: new Map(),
   mercenaryAt: new Map(),
   harvesterCounts: new Map(),
+  turretCounts: new Map(),
   heroUids: new Map(),
   talentIds: new Set(),
   reservedNodes: 0,
@@ -136,17 +141,23 @@ const analyzeStep = (
   if (hero?.isIgnored && hero.diagnostic) return { ...toIgnored(base, hero.diagnostic, entity, rank), firstUid: hero.firstUid };
   const diagnostics: Diagnostic[] = hero?.diagnostic ? [hero.diagnostic] : [];
   if (!isHarvesterAllowed(entity, context, tracker)) return toIgnored(base, toHarvesterCap(entity, context), entity, rank);
+  const turretLimit = findTurretLimit(entity, step, context, scope, tracker);
+  if (turretLimit?.isIgnored && turretLimit.diagnostic) return toIgnored(base, turretLimit.diagnostic, entity, rank);
+  if (turretLimit?.diagnostic) diagnostics.push(turretLimit.diagnostic);
   const requires = resolveRequires(entity, context, scope, diagnostics);
   const placement = resolvePlacement(entity, step.producerUid, context, scope, diagnostics);
   if (entity.duration === null) diagnostics.push(unknownDuration());
   diagnostics.push(...toMergeDiagnostics(entity, scope.available, context.catalog, tracker.ownedCounts.get(entity.id) ?? 0));
-  recordStep(entity, step, tracker);
+  // A turret beyond the places takes none: the turrets after it still find theirs.
+  if (!turretLimit) recordStep(entity, step, tracker);
   return {
     ...base,
     entity,
     isIgnored: false,
     producerUid: placement.producerUid,
     repeat: isRepeated(step, entity, context),
+    ...(entity.category === 'molten' && 'unitUid' in step && step.unitUid !== undefined && { unitUid: step.unitUid }),
+    ...(entity.category === 'replicate' && 'copyMolten' in step && step.copyMolten && { copyMolten: true as const }),
     rank,
     requires,
     producerIds: placement.producerIds,
@@ -243,11 +254,35 @@ const recordStep = (entity: BuildEntity, step: TimedStep | QueuedStep, tracker: 
   if (entity.category === 'hero') tracker.heroUids.set(entity.id, step.uid);
   if (entity.category === 'mercenary-building') tracker.mercenaryAt.set(entity.id, [...(tracker.mercenaryAt.get(entity.id) ?? []), at]);
   if (entity.category === 'harvester') tracker.harvesterCounts.set(entity.id, (tracker.harvesterCounts.get(entity.id) ?? 0) + 1);
+  if (entity.category === 'turret') {
+    if (step.producerUid !== undefined) tracker.turretCounts.set(step.producerUid, (tracker.turretCounts.get(step.producerUid) ?? 0) + 1);
+  }
   if (entity.category === 'merge' || entity.category === 'replicate') tracker.ownedCounts.set(entity.id, (tracker.ownedCounts.get(entity.id) ?? 0) + 1);
   if (entity.category === 'research') {
     tracker.researchAt.set(entity.id, at);
     if (entity.exclusiveGroup) tracker.groupAt.set(entity.exclusiveGroup, [...(tracker.groupAt.get(entity.exclusiveGroup) ?? []), { name: entity.name, at }]);
   }
+};
+
+// A turret without any unit to take it in the build is ignored (Mazar 2026-11-21). One beyond the places of its pinned
+// unit, in time order, takes none. Whether the units are full is told by the simulation (toStepTiming), whoever took
+// their places, a turret in Auto or pinned: the turret stays in the build with its error and never starts, shown on the
+// lane of its unit, where it can be removed.
+const findTurretLimit = (
+  entity: BuildEntity,
+  step: TimedStep | QueuedStep,
+  context: SimulationContext,
+  scope: BuildScope,
+  tracker: Tracker,
+): { diagnostic?: Diagnostic; isIgnored: boolean } | undefined => {
+  if (entity.category !== 'turret') return undefined;
+  const buildingId = toUpgradedUnitId(entity);
+  const building = context.catalog.get(buildingId);
+  const max = building?.maxTurrets ?? 0;
+  const units = scope.lanes.filter((lane) => lane.entity.id === buildingId).length;
+  if (units === 0) return { diagnostic: turretSlots(building?.name ?? buildingId, units, max), isIgnored: true };
+  if (step.producerUid !== undefined && (tracker.turretCounts.get(step.producerUid) ?? 0) >= max) return { isIgnored: false };
+  return undefined;
 };
 
 const toTalents = (build: Build, context: SimulationContext) =>

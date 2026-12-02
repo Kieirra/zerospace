@@ -100,6 +100,27 @@ export const RESEARCH_LOCATIONS: Record<string, string> = {
   'grell/upgrade/hemal-vents': 'grell/building/synapse-canopy',
 };
 
+// Xol molten forms (Mazar 2026-11-21): done at a Molten Core on one unit, never merged afterwards. Each Molten Core has its
+// own energy reserve (`energy`, `startingEnergy` and `energyRegen` of the data); the energy gained when an enemy dies on it
+// stays out of the tool.
+export const MOLTEN_SITE_ID = 'the-xol/building/molten-core';
+
+// Molten Core energy a molten form spends, by unit (Mazar 2026-11-21): only the tier 1 units can be molten. A Roller
+// comes out in a pack of 2: the game counts 50 per Roller.
+export const MOLTEN_ENERGY_COSTS: Record<string, number> = {
+  'the-xol/unit/roller': 50,
+  'the-xol/unit/xyther': 100,
+  'the-xol/unit/spectron': 100,
+};
+
+// Seconds between two gains of Molten Core energy (observed in game by Mazar, 2026-12-02; not in the data), counted from
+// the form that took a full Molten Core below its max: each one gives this many seconds of `energyRegen` at once.
+export const MOLTEN_CORE_ENERGY_PULSE_SECONDS = 3;
+
+// The time a unit spends in the Molten Core to become molten: 3 s, observed in game by Mazar (2026-12-02; not in the
+// data). The energy is taken when the unit walks in, at the start.
+export const MOLTEN_DURATION_SECONDS: GameValue<number> = { label: 'Molten form time', value: 3, fallback: 0, owner: 'Mazar' };
+
 // Faction id → buildings one of which a mercenary building requires. Every RI_MercBuilding_* of the game files has
 // RequiredBuildingsTags Building.Supply (Steam build 26864440): the buildings of the faction tagged Building.Supply. The
 // extraction matches the tags inside a side only, so `data/wiki/` gives a mercenary building no requirement.
@@ -200,6 +221,9 @@ export const EXCLUSIVE_GROUP_LIMITS: Record<string, number> = { 'Research.T1': 3
 
 // TopbarAbility_Xol_MP_Replicate: copy stunned 16 s.
 export const REPLICATE_STUN_SECONDS: GameValue<number> = { label: 'Replicate stun', value: 16, fallback: 16, owner: 'Kieirra' };
+
+// Replicate on a molten unit costs twice its top bar energy (patch of 2026-08-11, checked by Mazar 2026-11-21).
+export const MOLTEN_REPLICATE_ENERGY_MULTIPLIER = 2;
 
 // Topbar ability whose energy each Xol unit gives (`topbarEnergyCosts`); its id stands for every copy in a ```bo block.
 export const REPLICATE_TOPBAR_ID = 'the-xol/topbar/replicate';

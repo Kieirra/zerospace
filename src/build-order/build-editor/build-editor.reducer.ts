@@ -3,11 +3,13 @@ import { toStepKind } from '../build-order.helpers.ts';
 import { MAX_STEPS } from '../link/link.constants.ts';
 import { createStepUids, isEmptyBuild, isFullBuild, isOnSide, removeSteps, toAllSteps, withOptional } from './build-editor.helpers.ts';
 import { toDuplicatedSteps, toPastedSteps } from './build-editor.clipboard.ts';
+import { linkMolten } from './build-editor.molten.ts';
 import {
   addQueued,
   dropOrphanUnits,
   dropPickedHero,
   moveToLane,
+  setCopyMolten,
   setQueuedAt,
   setQueuedProducer,
   setQueuedRepeat,
@@ -15,7 +17,7 @@ import {
   shiftQueuedAt,
 } from './build-editor.queued.ts';
 import { orderTargets, setTargets } from './build-editor.targets.ts';
-import { addTimed, setTimedAt, setTimedProducer, shiftTimedAt } from './build-editor.timed.ts';
+import { addTimed, dropOrphanTurrets, setTimedAt, setTimedProducer, shiftTimedAt } from './build-editor.timed.ts';
 import type { Build, BuildCatalog, QueuedStep, TimedStep } from '../build-order.types.ts';
 import type { ClipboardResult, ClipboardSteps, PasteTarget } from './build-editor.clipboard.ts';
 
@@ -60,6 +62,10 @@ export type EditorAction =
   | { type: 'set-repeat'; uids: string[]; repeat: boolean }
   // The unit a Replicate copy targets (US-009).
   | { type: 'set-replicate-target'; uid: string; entityId: string }
+  // Replicate copy of a molten unit (Mazar 2026-12-02).
+  | { type: 'set-copy-molten'; uid: string; copyMolten: boolean }
+  // Molten button (Mazar 2026-12-02): the unit and the Molten Core clicked.
+  | { type: 'link-molten'; unitUid: string; coreUid: string; catalog: BuildCatalog }
   | { type: 'remove-steps'; uids: string[]; catalog: BuildCatalog }
   | { type: 'paste-steps'; steps: ClipboardSteps; target: PasteTarget; catalog: BuildCatalog }
   | { type: 'duplicate-steps'; uids: string[]; catalog: BuildCatalog }
@@ -131,8 +137,16 @@ export const editorReducer = (state: EditorState, action: EditorAction): EditorS
       return toState(state, setQueuedRepeat(build, action.uids, action.repeat));
     case 'set-replicate-target':
       return toState(state, setReplicateTarget(build, action.uid, action.entityId));
+    case 'set-copy-molten':
+      return toState(state, setCopyMolten(build, action.uid, action.copyMolten));
+    case 'link-molten': {
+      const [uid] = createStepUids(build, 1);
+      const linked = linkMolten(build, action.unitUid, action.coreUid, action.catalog, uid);
+      if (linked.addedUid !== null && isFullBuild(build)) return { ...state, isFull: true };
+      return toState(state, linked.build, linked.addedUid === null ? [] : [linked.addedUid]);
+    }
     case 'remove-steps':
-      return toState(state, withoutOrphans(removeSteps(build, action.uids), action.catalog));
+      return toState(state, dropOrphanTurrets(withoutOrphans(removeSteps(build, action.uids), action.catalog), action.catalog));
     case 'paste-steps':
       return toCopiedState(state, toPastedSteps(build, action.steps, action.target, action.catalog), action.catalog);
     case 'duplicate-steps':

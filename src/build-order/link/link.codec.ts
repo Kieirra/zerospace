@@ -6,9 +6,11 @@ import { toEntityRef } from './link.refs.ts';
 import type { Build, BuildLink, BuildLinkQueued, BuildLinkTimed, DecodeResult, KnownSides } from '../build-order.types.ts';
 
 // `[ref, at]` or `[ref, at, producerIndex]`; `[ref]`, `[ref, producerIndex]`, `[ref, producerIndex | null, at]` or, for a
-// loop, `[ref, producerIndex | null, at | null, 1]`.
+// loop, `[ref, producerIndex | null, at | null, 1]`; a molten form linked to a unit (Mazar 2026-12-02),
+// `[ref, producerIndex | null, at | null, 0, unitIndex]`, the unit's index in `queued`; a Replicate copy of a molten
+// unit (Mazar 2026-12-02), `[ref, -2, at | null, 2]` (a copy never loops).
 type TimedTuple = [string, number, number?];
-type QueuedTuple = [string, (number | null)?, (number | null)?, 1?];
+type QueuedTuple = [string, (number | null)?, (number | null)?, (0 | 1 | 2)?, number?];
 // Data version, faction, mercenary ('' = none), hero ref ('' = none), title, author, timed, queued, then the indexes of
 // the ★ in timed then queued (US-010, lot 8), first one first (Kieirra 2026-11-30), left out when there is none: a link
 // of 8 stays valid, and a list in the order of the build gives that order.
@@ -22,6 +24,11 @@ export const toBuildLink = (build: Build): BuildLink => {
     return ref === null ? [] : [{ step, ref }];
   });
   const indexByUid = new Map(timed.map(({ step }, index) => [step.uid, index]));
+  const queued = build.queued.flatMap((step) => {
+    const ref = toEntityRef(step.entityId, build.factionId);
+    return ref === null ? [] : [{ step, ref }];
+  });
+  const queuedIndexByUid = new Map(queued.map(({ step }, index) => [step.uid, index]));
   const toProducerIndex = (uid: string | undefined) => {
     if (uid === undefined) return null;
     if (uid === BASE_UID) return BASE_INDEX;
@@ -35,11 +42,12 @@ export const toBuildLink = (build: Build): BuildLink => {
     title: build.title,
     author: build.author,
     timed: timed.map(({ step, ref }) => ({ ref, at: step.at, producerIndex: toProducerIndex(step.producerUid), ...toRank(step) })),
-    queued: build.queued.flatMap((step) => {
-      const ref = toEntityRef(step.entityId, build.factionId);
-      if (ref === null) return [];
+    queued: queued.map(({ step, ref }) => {
       const repeat = step.repeat && { repeat: true as const };
-      return [{ ref, producerIndex: toProducerIndex(step.producerUid), at: step.at ?? null, ...repeat, ...toRank(step) }];
+      const unitIndex = step.unitUid === undefined ? undefined : queuedIndexByUid.get(step.unitUid);
+      const unit = unitIndex !== undefined && { unitIndex };
+      const copyMolten = step.copyMolten && { copyMolten: true as const };
+      return { ref, producerIndex: toProducerIndex(step.producerUid), at: step.at ?? null, ...repeat, ...unit, ...copyMolten, ...toRank(step) };
     }),
   };
 };
@@ -84,11 +92,13 @@ export const decodeBuildCode = (code: string, sides: KnownSides): DecodeResult =
       title,
       author,
       timed: timed.map(([ref, at, producerIndex = null], index) => ({ ref, at, producerIndex, ...rankOf(index) })),
-      queued: queued.map(([ref, producerIndex = null, at = null, repeat], index) => ({
+      queued: queued.map(([ref, producerIndex = null, at = null, repeat, unitIndex], index) => ({
         ref,
         producerIndex,
         at,
         ...(repeat === 1 && { repeat: true as const }),
+        ...(repeat === 2 && { copyMolten: true as const }),
+        ...(unitIndex !== undefined && { unitIndex }),
         ...rankOf(timed.length + index),
       })),
     },
@@ -113,7 +123,10 @@ const toTimedTuple = ({ ref, at, producerIndex }: BuildLinkTimed): TimedTuple =>
   producerIndex === null ? [ref, at] : [ref, at, producerIndex];
 
 // The trailing null values are left out.
-const toQueuedTuple = ({ ref, producerIndex, at, repeat }: BuildLinkQueued): QueuedTuple => {
+const toQueuedTuple = ({ ref, producerIndex, at, repeat, unitIndex, copyMolten }: BuildLinkQueued): QueuedTuple => {
+  // A molten form is never a loop, nor a copy.
+  if (unitIndex !== undefined) return [ref, producerIndex, at, 0, unitIndex];
+  if (copyMolten) return [ref, producerIndex, at, 2];
   if (repeat) return [ref, producerIndex, at, 1];
   if (at !== null) return [ref, producerIndex, at];
   return producerIndex === null ? [ref] : [ref, producerIndex];
@@ -150,11 +163,13 @@ const isTimedTuple = (value: unknown): value is TimedTuple =>
 const isQueuedTuple = (value: unknown): value is QueuedTuple =>
   Array.isArray(value) &&
   value.length >= 1 &&
-  value.length <= 4 &&
+  value.length <= 5 &&
   typeof value[0] === 'string' &&
   (value.length < 2 || value[1] === null || typeof value[1] === 'number') &&
-  (value.length < 3 || typeof value[2] === 'number' || (value[2] === null && value.length === 4)) &&
-  (value.length < 4 || value[3] === 1);
+  (value.length < 3 || typeof value[2] === 'number' || (value[2] === null && value.length >= 4)) &&
+  // 2: a molten copy, a Replicate one only.
+  (value.length < 4 || (value.length === 4 ? value[3] === 1 || (value[3] === 2 && value[1] === REPLICATE_INDEX) : value[3] === 0)) &&
+  (value.length < 5 || Number.isInteger(value[4]));
 
 const parseJson = (json: string): unknown => {
   try {

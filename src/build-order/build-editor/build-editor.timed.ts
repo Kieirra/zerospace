@@ -1,6 +1,7 @@
+import { toLaneProducers } from '../build-order.helpers.ts';
 import { HORIZON_SECONDS } from '../engine/engine.constants.ts';
 import { toUidNumber, withOptional } from './build-editor.helpers.ts';
-import type { Build, TimedStep } from '../build-order.types.ts';
+import type { Build, BuildCatalog, TimedStep } from '../build-order.types.ts';
 
 // Pure changes of `timed` (Kieirra 2026-11-19): only `at` carries a meaning, the order of the array is canonical.
 
@@ -43,4 +44,15 @@ const updateTimedAt = (build: Build, uids: string[], toAt: (step: TimedStep) => 
     return { ...step, at };
   });
   return isChanged ? { ...build, timed: sortTimed(timed) } : build;
+};
+
+// A turret goes with the last Terror Tank or Dreadnought of the build (Mazar 2026-12-02): in Auto it had no unit left to
+// go on; a pinned one already left with its own.
+export const dropOrphanTurrets = (build: Build, catalog: BuildCatalog) => {
+  const unitIds = new Set(toLaneProducers(build, catalog).map(({ entity }) => entity.id));
+  const timed = build.timed.filter(({ entityId }) => {
+    const entity = catalog.get(entityId);
+    return entity?.category !== 'turret' || entity.appliesTo.some((unitId) => unitIds.has(unitId));
+  });
+  return timed.length === build.timed.length ? build : { ...build, timed };
 };

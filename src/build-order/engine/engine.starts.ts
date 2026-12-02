@@ -1,12 +1,14 @@
-import { findLastFreeUnit, hasArmyInputs, takeUnits, toLaneRank } from './engine.army.ts';
+import { findLastFreeUnit, hasArmyInputs, markMoltenUnit, takeUnits, toLaneRank } from './engine.army.ts';
+import { MOLTEN_REPLICATE_ENERGY_MULTIPLIER } from '../game-data/game-data.constants.ts';
 import { RESOURCES } from './engine.constants.ts';
 import { getSupplyCap, roundAmount } from './engine.economy.ts';
 import { getOrderCost, getOrderDurationTicks } from './engine.effects.ts';
 import { consumeStack, createStacks, hasStack, isRecruit, toChargeBoosts } from './engine.mercenaries.ts';
 import { toMergeLaneId, toSupplyDelta } from './engine.merges.ts';
+import { findSiteWithEnergy, hasMoltenEnergy, spendEnergy } from './engine.molten-energy.ts';
 import { toNextCheckTick } from './engine.next-check.ts';
 import { comparePlanOrder, flushWait, insertSorted } from './engine.order-lists.ts';
-import { addInstance, areRequirementsReady, findFirstInLaneOrder, isReadyProducer } from './engine.state.ts';
+import { addInstance, areRequirementsReady, findFirstInLaneOrder, isReadyProducer, toLaneId } from './engine.state.ts';
 import type { BuildEntity } from '../build-order.types.ts';
 import type { CompareOrders } from './engine.order-lists.ts';
 import type { InstanceState, OrderState, SimulationState, StartCheck } from './engine.internal.types.ts';
@@ -72,6 +74,7 @@ const checkStart = (order: OrderState, state: SimulationState, context: Simulati
   const instance = plan.thread === 'research' ? findResearchInstance(order, state) : undefined;
   if (plan.thread === 'research' && !instance) return { reason: 'producer-busy' };
   if (!hasArmyInputs(order, state)) return { reason: 'units' };
+  if (!hasMoltenEnergy(order, state)) return { reason: 'energy' };
   const supply = toOrderSupply(order, context);
   if (supplyCap !== null && supply > 0 && state.supplyUsed + supply > supplyCap) return { reason: 'supply' };
   if (usesStack(order) && order.producer && !hasStack(order.producer)) return { reason: 'stack' };
@@ -79,20 +82,28 @@ const checkStart = (order: OrderState, state: SimulationState, context: Simulati
 };
 
 // Research thread (Kieirra 2026-11-19): the pinned instance, else the first ready one in lane order whose research
-// thread is free; a transformation takes an instance not transformed yet.
+// thread is free; a transformation takes an instance not transformed yet. A turret takes the first one with a free place,
+// its thread busy or not: the turrets of a unit are installed in parallel (Mazar 2026-11-21).
 const findResearchInstance = (order: OrderState, state: SimulationState) => {
-  const { producerUid } = order.plan;
-  const pinned = producerUid === undefined ? undefined : state.instanceByUid.get(producerUid);
-  const candidates = producerUid === undefined ? state.instances : pinned ? [pinned] : [];
+  const candidates = toCandidateInstances(state, order.plan.producerUid);
   const isTransformation = order.entity.category === 'transformation';
+  const isTurret = order.entity.category === 'turret';
   return findFirstInLaneOrder(
     state,
     candidates,
     (instance) =>
-      instance.researchOrder === null &&
+      (isTurret || instance.researchOrder === null) &&
       isReadyProducer(instance, order, state.tick) &&
-      !(isTransformation && instance.hasTransformation),
+      !(isTransformation && instance.hasTransformation) &&
+      !(isTurret && instance.turretCount >= instance.maxTurrets),
   );
+};
+
+// The pinned instance alone (none once its lane is gone), else every instance.
+const toCandidateInstances = (state: SimulationState, producerUid: string | undefined) => {
+  if (producerUid === undefined) return state.instances;
+  const pinned = state.instanceByUid.get(producerUid);
+  return pinned ? [pinned] : [];
 };
 
 const isSameReasons = (checks: StartCheck[], previous: (StartCheck | undefined)[]) =>
@@ -106,14 +117,25 @@ const startOrder = (order: OrderState, state: SimulationState, context: Simulati
   order.startTick = state.tick;
   order.endTick = state.tick + getOrderDurationTicks(entity, state, context.rules);
   if (entity.category === 'merge') order.laneId = toMergeLaneId(takeUnits(state, order), (laneId) => toLaneRank(state, laneId));
-  if (entity.category === 'replicate') order.laneId = findLastFreeUnit(state, entity.id)?.laneId;
+  if (entity.category === 'replicate') {
+    const target = findLastFreeUnit(state, order);
+    order.copiedMoltenBy = target?.moltenBy;
+    order.laneId = target?.laneId;
+    order.energy = (entity.replicateEnergy ?? 0) * (target?.moltenBy ? MOLTEN_REPLICATE_ENERGY_MULTIPLIER : 1);
+  }
+  if (entity.category === 'molten') {
+    order.laneId = markMoltenUnit(state, order)?.laneId;
+    order.siteLaneId = findMoltenSiteLaneId(order, state);
+  }
   flushWait(order, state.tick);
   state.hasPendingChanged = true;
   insertSorted(state.running, order, comparePlanOrder);
   if (researchInstance) {
-    researchInstance.researchOrder = order;
+    // A turret holds a place of its unit, never its research thread.
+    if (entity.category !== 'turret') researchInstance.researchOrder = order;
     order.producer = researchInstance;
     if (entity.category === 'transformation') researchInstance.hasTransformation = true;
+    if (entity.category === 'turret') researchInstance.turretCount += 1;
   }
   if (plan.createsInstance) order.created = addInstance(state, entity, plan.uid, order.startTick, order.endTick);
   if (order.created && (entity.category === 'mercenary-building' || entity.productionCharges)) {
@@ -121,6 +143,15 @@ const startOrder = (order: OrderState, state: SimulationState, context: Simulati
     order.created.stacks = createStacks(context.values, order.endTick, entity.productionCharges, boosts);
   }
   if (usesStack(order) && order.producer) consumeStack(order, order.producer, state.tick);
+};
+
+// Each Molten Core has its own reserve (Mazar 2026-11-21): the pinned one, else the first finished one, in lane order,
+// with the energy for the form (a form waits for it: Mazar 2026-12-02). It spends the energy.
+const findMoltenSiteLaneId = (order: OrderState, state: SimulationState) => {
+  const site = findSiteWithEnergy(order, state);
+  if (!site) return undefined;
+  spendEnergy(site, order.entity.moltenEnergy ?? 0, state.tick);
+  return toLaneId(site);
 };
 
 // A merge adds the supply its inputs did not have (US-009); any other order its own.

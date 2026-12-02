@@ -232,6 +232,8 @@ const SHAPES: Record<EntityCategory, Exclude<TimelineItemShape, 'setup-hero'>> =
   event: 'misc',
   merge: 'unit',
   replicate: 'unit',
+  turret: 'research',
+  molten: 'unit',
 };
 
 const LEGEND_ORDER: LegendKind[] = [
