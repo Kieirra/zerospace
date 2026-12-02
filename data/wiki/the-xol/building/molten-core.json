@@ -22,6 +22,8 @@
   "hp": 1250,
   "armorRating": 1,
   "energy": 100,
+  "startingEnergy": 100,
+  "energyRegen": 3,
   "requires": [
     "the-xol/building/gyroforge",
     "the-xol/building/spectral-foundry",

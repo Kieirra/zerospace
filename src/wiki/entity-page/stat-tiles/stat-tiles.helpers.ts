@@ -6,6 +6,7 @@ const SHORT_LABELS: Record<string, string> = {
   'upgrade time': 'Time',
   'projectile speed': 'Missile',
   'energy cost': 'Energy',
+  'starting energy': 'Start EN',
   'burst cooldown': 'Burst CD',
   cooldown: 'CD',
   'armor rating': 'Armor',

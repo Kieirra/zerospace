@@ -26,6 +26,7 @@
   "shields": 350,
   "armorType": "heavy",
   "energy": 4,
+  "startingEnergy": 4,
   "speed": 400,
   "vision": 1600,
   "size": 140,

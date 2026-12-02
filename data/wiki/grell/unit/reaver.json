@@ -24,6 +24,7 @@
   "armorRating": 3,
   "armorType": "heavy",
   "energy": 15,
+  "startingEnergy": 15,
   "speed": 525,
   "vision": 1600,
   "size": 193.752,

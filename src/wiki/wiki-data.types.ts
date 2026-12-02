@@ -180,6 +180,9 @@ export interface UnitFile {
   armorType?: string;
   armorDamageTaken?: number;
   energy?: number;
+  startingEnergy?: number;
+  // Per second.
+  energyRegen?: number;
   speed?: number;
   vision?: number;
   size?: number;
@@ -258,6 +261,9 @@ export interface BuildingFile {
   armorRating?: number;
   armorDamageTaken?: number;
   energy?: number;
+  startingEnergy?: number;
+  // Per second.
+  energyRegen?: number;
   vision?: number;
   weapons?: Weapon[];
   maxTurrets?: number;

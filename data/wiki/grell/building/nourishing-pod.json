@@ -16,6 +16,8 @@
   "hp": 400,
   "armorRating": 1,
   "energy": 100,
+  "startingEnergy": 15,
+  "energyRegen": 1.5,
   "supplyProvided": 12,
   "unlocks": [
     "grell/building/broodwomb"

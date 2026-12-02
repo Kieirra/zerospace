@@ -13,6 +13,8 @@ export const formatDistance = (value: number) => formatNumber(value / DISTANCE_S
 
 export const formatOptionalNumber = (value?: number) => (value === undefined ? undefined : formatNumber(value));
 
+export const formatOptionalRate = (value?: number) => (value === undefined ? undefined : `${formatNumber(value)}/s`);
+
 export const formatOptionalSeconds = (value?: number) => (value === undefined ? undefined : `${formatNumber(value)}s`);
 
 export const formatOptionalDistance = (value?: number) => (value === undefined ? undefined : formatDistance(value));

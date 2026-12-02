@@ -22,6 +22,7 @@
   "armorRating": 1,
   "armorType": "medium",
   "energy": 4,
+  "startingEnergy": 4,
   "speed": 550,
   "vision": 1600,
   "size": 110,

@@ -6,6 +6,7 @@ import {
   formatNumber,
   formatOptionalDistance,
   formatOptionalNumber,
+  formatOptionalRate,
   formatOptionalSeconds,
   formatUnitCost,
   keepFilledTiles,
@@ -27,7 +28,9 @@ export const buildStatTiles = (entity: Entity) =>
     { label: 'Shields', value: formatOptionalNumber(entity.shields) },
     { label: 'Armor rating', value: formatOptionalNumber(entity.armorRating) },
     { label: 'Armor type', value: formatArmor(entity) },
+    { label: 'Starting energy', value: formatOptionalNumber(entity.startingEnergy) },
     { label: 'Energy', value: formatOptionalNumber(entity.energy) },
+    { label: 'Energy regen', value: formatOptionalRate(entity.energyRegen) },
     { label: 'Speed', value: formatOptionalNumber(entity.speed) },
     { label: 'Vision', value: formatOptionalDistance(entity.vision) },
     {

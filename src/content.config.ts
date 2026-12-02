@@ -190,6 +190,8 @@ const entities = defineCollection({
     armorRating: z.number().optional(),
     armorType: z.string().optional(),
     energy: z.number().optional(),
+    startingEnergy: z.number().optional(),
+    energyRegen: z.number().optional(),
     speed: z.number().optional(),
     vision: z.number().optional(),
     weapons: z.array(weapon).optional(),

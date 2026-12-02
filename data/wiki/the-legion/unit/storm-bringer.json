@@ -16,6 +16,8 @@
   "hp": 150,
   "armorType": "light",
   "energy": 100,
+  "startingEnergy": 25,
+  "energyRegen": 1,
   "speed": 450,
   "vision": 1600,
   "size": 99.09901,

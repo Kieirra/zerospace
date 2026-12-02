@@ -21,6 +21,8 @@
     }
   ],
   "energy": 100,
+  "startingEnergy": 50,
+  "energyRegen": 2.5,
   "speed": 525,
   "vision": 1800,
   "size": 100,

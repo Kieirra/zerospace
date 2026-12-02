@@ -12,6 +12,8 @@
   "buildTime": 25,
   "hp": 400,
   "energy": 50,
+  "startingEnergy": 50,
+  "energyRegen": 6,
   "vision": 1800,
   "weapons": [
     {

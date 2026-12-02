@@ -76,6 +76,26 @@ describe('Entity stat tiles', () => {
     ]);
   });
 
+  it('should show the starting energy, the max energy and the energy regen per second together', () => {
+    const moltenCore: Entity = {
+      id: 'the-xol/building/molten-core',
+      kind: 'building',
+      faction: 'the-xol',
+      name: 'Molten Core',
+      energy: 100,
+      startingEnergy: 100,
+      energyRegen: 3,
+    };
+
+    const tiles = buildStatTiles(moltenCore).map(({ label, value }) => [label, value]);
+
+    expect(tiles).toEqual([
+      ['Starting energy', '100'],
+      ['Energy', '100'],
+      ['Energy regen', '3/s'],
+    ]);
+  });
+
   it('should let the transport accepts tile span two tiles because its value can be long', () => {
     const strider: Entity = {
       id: 'protectorate/unit/strider',
