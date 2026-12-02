@@ -64,7 +64,7 @@ export const TimelineFrame = ({ frameRef, scale, zoneProps, cursorAt, announceme
         isPanning && 'cursor-grabbing [&_*]:cursor-grabbing',
         barDrag.isRefused && 'cursor-not-allowed [&_*]:cursor-not-allowed',
         barDrag.drag?.source.kind === 'step' && 'cursor-grabbing [&_*]:cursor-grabbing',
-        barDrag.drag?.source.kind === 'click' && 'cursor-ew-resize [&_*]:cursor-ew-resize',
+        (barDrag.drag?.source.kind === 'click' || barDrag.drag?.source.kind === 'molten') && 'cursor-ew-resize [&_*]:cursor-ew-resize',
       )}
       style={{ background: TIMELINE_BACKGROUND, maxHeight: maxHeight ?? undefined }}
     >

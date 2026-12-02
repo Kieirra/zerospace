@@ -1,11 +1,11 @@
-import { canProduceOn, formatClock, toStepKind } from '../../build-order.helpers.ts';
+import { canProduceOn, formatClock, isArmyStep, toLaneProducers, toStepKind } from '../../build-order.helpers.ts';
 import { REPLICATE_UID } from '../../build-order.types.ts';
 import { LANE_ID_PREFIX } from '../../engine/engine.constants.ts';
 import { toLaneId } from '../../engine/engine.state.ts';
 import { toTimelineSeconds } from '../../timeline/timeline.helpers.ts';
-import { toAllSteps } from '../build-editor.helpers.ts';
+import { findStepOrder, toAllSteps } from '../build-editor.helpers.ts';
 import { clampAt } from '../build-editor.timed.ts';
-import type { Build, BuildCatalog } from '../../build-order.types.ts';
+import type { Build, BuildCatalog, BuildEntity } from '../../build-order.types.ts';
 import type { SimulationResult } from '../../engine/engine.types.ts';
 import type { DragSource, DropTarget } from '../../timeline/timeline-editing.ts';
 import type { EditorAction } from '../build-editor.reducer.ts';
@@ -26,6 +26,12 @@ export const toDropAction = (
   selectedUids: ReadonlySet<string>,
 ): EditorAction | typeof REFUSED_DROP | null => {
   if (source.kind === 'click') return toClickAction(build, result, source.uid, target.delta);
+  // Chip of a molten form: moved in time only, the Molten Button alone picks its Molten Core (Mazar 2026-12-02).
+  // Part of a selection of several steps, it moves the whole selection, as a step does (Mazar 2026-12-02).
+  if (source.kind === 'molten') {
+    if (!selectedUids.has(source.uid) || selectedUids.size < 2) return toMoltenAction(build, result, source.uid, target.delta);
+    return target.delta === 0 ? null : toShiftAction(build, result, [...selectedUids], source.uid, target.delta);
+  }
   if (source.kind === 'step') {
     const uids = selectedUids.has(source.uid) ? [...selectedUids] : [source.uid];
     if (isLaneChange(build, catalog, uids, source.laneId, target.laneId)) return toLaneMoveAction(build, result, catalog, uids, target);
@@ -34,12 +40,31 @@ export const toDropAction = (
   const entity = catalog.get(source.entityId);
   if (!entity) return null;
   const at = clampAt(target.t);
+  if (entity.category === 'turret') return toTurretDrop(build, result, catalog, entity, target.laneId, at);
   if (toStepKind(entity) === 'timed') return { type: 'add-timed', entityId: entity.id, at };
-  if (entity.category === 'merge') return { type: 'add-queued', entityId: entity.id, at };
+  if (isArmyStep(entity)) return { type: 'add-queued', entityId: entity.id, at };
   const laneUid = toLaneUid(target.laneId);
   return laneUid !== null && canProduceOn(entity, laneUid, build, catalog)
     ? { type: 'add-queued', entityId: entity.id, producerUid: laneUid, at }
     : null;
+};
+
+// A turret dropped on the lane of one of its units is pinned there (Mazar 2026-11-21), refused when all its places are
+// taken (Mazar 2026-12-02); elsewhere it goes to Auto.
+const toTurretDrop = (
+  build: Build,
+  result: SimulationResult,
+  catalog: BuildCatalog,
+  turret: BuildEntity,
+  laneId: string | null,
+  at: number,
+): EditorAction | typeof REFUSED_DROP => {
+  const laneUid = toLaneUid(laneId);
+  const lane = toLaneProducers(build, catalog).find(({ uid }) => uid === laneUid);
+  if (!lane || !turret.appliesTo.includes(lane.entity.id)) return { type: 'add-timed', entityId: turret.id, at };
+  const places = result.lanes.find(({ id }) => id === laneId)?.turrets;
+  if (places && places.count >= places.max) return REFUSED_DROP;
+  return { type: 'add-timed', entityId: turret.id, at, producerUid: lane.uid };
 };
 
 // Units pinned on the lane under the pointer if it can make them all, else refused (Kieirra 2026-11-19). Moved straight
@@ -125,6 +150,40 @@ const toClickAction = (build: Build, result: SimulationResult, uid: string, delt
   return build.timed.some((step) => step.uid === uid) ? { type: 'set-at', uid, at } : { type: 'set-queued-at', uids: [uid], at };
 };
 
+// Time of a molten form dragged sideways (Mazar 2026-11-21): its start plus the whole seconds moved, never before the earliest it can be
+// done (its unit and its Molten Core ready); moved left, or as soon as possible already, within MOLTEN_SNAP_SECONDS of it:
+// back to « As soon as possible » (no time). A form with a time moved right keeps the second it is released at.
+// null: never starts, or the same time.
+export const toMoltenAction = (build: Build, result: SimulationResult, uid: string, delta: number): EditorAction | null => {
+  const order = findStepOrder(result, uid);
+  const from = toStepAt(build, uid);
+  if (!order || order.startAt === null) return null;
+  const earliest = toMoltenEarliest(order, from, result);
+  const t = Math.min(Math.max(earliest, Math.round(order.startAt + delta)), toTimelineSeconds(result.endTime));
+  const isSnapped = (delta < 0 || from === undefined) && t - earliest <= MOLTEN_SNAP_SECONDS;
+  const at = isSnapped ? null : t;
+  return at === (from ?? null) ? null : { type: 'set-queued-at', uids: [uid], at };
+};
+
+const MOLTEN_SNAP_SECONDS = 3;
+
+// As soon as possible, the start is the earliest; with a time, the latest of its unit and its Molten Core ready.
+const toMoltenEarliest = (order: SimulationResult['orders'][number], at: number | undefined, result: SimulationResult) => {
+  if (at === undefined || order.startAt === null) return order.startAt ?? 0;
+  const siteReady = result.lanes.find(({ id }) => id === order.siteLaneId)?.readyAt ?? 0;
+  return Math.max(order.inputs?.[0]?.readyAt ?? 0, siteReady);
+};
+
+// 'Molten 2:41 · Molten Core #1', 'As soon as possible · 2:24 · Molten Core #1', '… · never starts'.
+export const toMoltenDropLabel = (stepUid: string, build: Build, result: SimulationResult) => {
+  const order = findStepOrder(result, stepUid);
+  const site = result.lanes.find(({ id }) => id === order?.siteLaneId)?.label;
+  const start = order?.startAt ?? null;
+  const time = start === null ? 'never starts' : formatClock(start);
+  const head = toStepAt(build, stepUid) === undefined ? `As soon as possible · ${time}` : `Molten ${time}`;
+  return site ? `${head} · ${site}` : head;
+};
+
 // Units only, released over another lane than the grabbed one's: a mixed selection only moves in time, so does one with
 // a merge or a Replicate copy, never pinned (US-009).
 const isLaneChange = (build: Build, catalog: BuildCatalog, uids: string[], from: string | null, to: string | null) =>
@@ -132,7 +191,8 @@ const isLaneChange = (build: Build, catalog: BuildCatalog, uids: string[], from:
   to !== from &&
   uids.every((uid) => {
     const step = build.queued.find((candidate) => candidate.uid === uid);
-    return step !== undefined && step.producerUid !== REPLICATE_UID && catalog.get(step.entityId)?.category !== 'merge';
+    const entity = step && catalog.get(step.entityId);
+    return step !== undefined && step.producerUid !== REPLICATE_UID && !(entity && isArmyStep(entity));
   });
 
 // The same whole seconds for every step, each from its origin; a step without one stays.

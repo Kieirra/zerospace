@@ -16,7 +16,7 @@ interface Point {
 const THRESHOLD_PX = 4;
 
 // Presses that keep their own gesture, never a rectangle: a step mark, a click handle, the fold of a lane group.
-export const OWN_GESTURE_SELECTOR = '[data-step-uid], [data-click-uid], button[aria-expanded]';
+export const OWN_GESTURE_SELECTOR = '[data-step-uid], [data-click-uid], [data-molten-uid], button[aria-expanded]';
 
 // The lane names, fixed on the left of the frame (its border aside), never start a rectangle.
 export const isOnLabelColumn = (pointerX: number, frameLeft: number) => pointerX - frameLeft < LABEL_COLUMN_PX;

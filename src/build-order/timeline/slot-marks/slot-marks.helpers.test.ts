@@ -48,3 +48,18 @@ describe('withSlotLegend', () => {
     expect(withSlotLegend(['building'], [{ slotMarks: [] }])).toEqual(['building']);
   });
 });
+
+describe('Production charges of a Xol producer (Mazar 2026-11-21)', () => {
+  const charges = { isProductionCharge: true as const, max: 4, isKnown: true, points: [{ t: 55, count: 1 }, { t: 90, count: 2 }] };
+
+  it('should mark each charge apart from the mercenary slots, with its own title', () => {
+    const marks = toSlotMarks(charges);
+
+    expect(marks.every(({ isProductionCharge }) => isProductionCharge)).toBe(true);
+    expect(toSlotMarkTitle(marks[1], '1:30')).toBe('Production charge 1:30 · 2/4 ready');
+  });
+
+  it('should add its own legend entry, the mercenary slot only with a mercenary building', () => {
+    expect(withSlotLegend(['unit', 'mercenary'], [{ slotMarks: toSlotMarks(charges) }])).toEqual(['unit', 'mercenary', 'production-charge']);
+  });
+});

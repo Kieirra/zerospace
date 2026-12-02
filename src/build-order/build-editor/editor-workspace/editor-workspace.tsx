@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import { useCallback, useMemo } from 'react';
 import { toBoPlan } from '../../bo-plan/bo-plan.export.ts';
 import { printBoPlan } from '../../bo-plan/bo-plan.print.ts';
@@ -24,6 +25,7 @@ import { useEditorActions } from '../hooks/use-editor-actions.ts';
 import { useEditorShortcuts } from '../hooks/use-editor-shortcuts.ts';
 import { useEditorToasts } from '../hooks/use-editor-toasts.ts';
 import { useEditorTimelineEditing } from '../hooks/use-editor-timeline-editing.ts';
+import { useMoltenLink } from '../hooks/use-molten-link.ts';
 import { useTimelineSelection } from '../hooks/use-timeline-selection.ts';
 import { PaletteFold } from '../palette-fold/palette-fold.tsx';
 import { StepPanel } from '../step-panel/step-panel.tsx';
@@ -82,7 +84,7 @@ export const EditorWorkspace = ({ state, sides, faction, mercenary, notices, dis
     removeSteps(selectedUids);
     selection.clear();
   };
-  const { editing, toPasteTarget } = useEditorTimelineEditing({
+  const { editing: timelineEditing, toPasteTarget } = useEditorTimelineEditing({
     build: simulated,
     context,
     result,
@@ -91,6 +93,14 @@ export const EditorWorkspace = ({ state, sides, faction, mercenary, notices, dis
     onRemove: removeSteps,
     onDuplicate: clipboard.duplicate,
   });
+  const molten = useMoltenLink({
+    build: simulated,
+    catalog,
+    editing: timelineEditing,
+    dispatch,
+    onLinked: (formUid) => selection.selectMany([formUid]),
+  });
+  const { editing } = molten;
   const beforeAfter = useBeforeAfter(simulated);
   // Optimize and Rework (US-010): the build replaced in one undo entry, the added and moved steps selected, the Before /
   // After card open (lot 7); else a message.
@@ -120,11 +130,12 @@ export const EditorWorkspace = ({ state, sides, faction, mercenary, notices, dis
     copy: hasSelection ? () => clipboard.copy(selectedUids) : null,
     paste: paste && (() => paste(toPasteTarget())),
     duplicate: hasSelection ? () => clipboard.duplicate(selectedUids) : null,
-    clear: hasSelection ? selection.clear : null,
+    // Escape leaves the Molten mode first (Mazar 2026-12-02).
+    clear: molten.isActive ? molten.cancel : hasSelection ? selection.clear : null,
   });
 
   return (
-    <div className="flex flex-col gap-4" style={WIDE_LAYOUT_STYLE}>
+    <div className={clsx('flex flex-col gap-4', molten.isActive && 'molten-linking')} style={WIDE_LAYOUT_STYLE}>
       <div inert={isOptimizing} className="contents">
         <EditorHeader
           build={build}
@@ -164,6 +175,7 @@ export const EditorWorkspace = ({ state, sides, faction, mercenary, notices, dis
                 build={simulated}
                 selectedStepUid={selectedUids.length === 1 ? selectedUids[0] : null}
                 context={context}
+                result={result}
                 headerAction={foldButton}
                 dispatch={dispatch}
                 onChainAdded={selection.selectMany}

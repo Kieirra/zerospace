@@ -48,3 +48,8 @@ export const SETUP_HERO_KEY = 'setup-hero';
 
 // Arrow keys move the time cursor by this step.
 export const CURSOR_KEY_STEP_SECONDS = 5;
+
+// A molten form on the lane of its Molten Core: its unit icon and its number only (Mazar 2026-11-21), forms of the same
+// second side by side.
+export const MOLTEN_CHIP_PX = 40;
+export const MOLTEN_CHIP_GAP_PX = 2;

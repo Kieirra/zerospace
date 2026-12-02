@@ -9,13 +9,15 @@ interface MergedIntoProps {
   result: SimulationResult;
   catalog: BuildCatalog;
   onSelect: (stepUid: string) => void;
+  // 'Molten' for the molten forms that marked the unit (Mazar 2026-11-21).
+  title?: string;
 }
 
 // 'Merged into' of a unit a merge took (US-009): one line per merge, 'Echo 1:40', or '1 of 2 · Gravitron 2:10' when it
 // took part of the pack; a click (or Enter) selects the merge.
-export const MergedInto = ({ takenBy, madeCount, result, catalog, onSelect }: MergedIntoProps) => (
+export const MergedInto = ({ takenBy, madeCount, result, catalog, onSelect, title = 'Merged into' }: MergedIntoProps) => (
   <div className="flex flex-col gap-1">
-    <h4 className="text-muted">Merged into</h4>
+    <h4 className="text-muted">{title}</h4>
     <ul className="flex flex-col gap-0.5 tabular-nums">
       {takenBy.map(({ stepUid, startAt, count }) => (
         <li key={stepUid}>

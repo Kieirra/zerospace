@@ -234,11 +234,20 @@ describe('Palette: research order (Kieirra 2026-11-19)', () => {
     expect(orderOf(twins)).toEqual(['twin-b', 'twin-a']);
   });
 
-  it('should order the Legion research by Citadel then Armory, without the upgrades done on a unit (real data)', () => {
+  it('should order the Legion research by Citadel then Armory, the turrets last under the building of their unit (real data)', () => {
     const names = tabOf(tabsOf(legion()), 'research')?.tiles.map(({ entity: { name } }) => name) ?? [];
 
     expect(names.slice(0, 4)).toEqual(['Garrison Tower Turret', 'Battle Frenzy', 'Charged Shot', 'Performance Enhancers']);
     expect(names.indexOf('Ironhide Accord')).toBeLessThan(names.indexOf('Improved Charge'));
-    expect(names).not.toContain('Anti-air Missile Turret');
+    expect(names.slice(-8)).toEqual([
+      'Flame Turret',
+      'Gatling Gun',
+      'Pulseforge Accelerator',
+      'Shield Generator',
+      'Bomb Bay',
+      'Command Module',
+      'Dreadnought Shield Generator',
+      'Anti-air Missile Turret',
+    ]);
   });
 });

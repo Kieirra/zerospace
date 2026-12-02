@@ -115,6 +115,17 @@ describe('toFullLanes', () => {
     expect(bulwark.rightLabel).toEqual({ text: 'stacks 3/4', tone: 'muted' });
   });
 
+  it('should show the places taken on a unit with turrets (Mazar 2026-11-21)', () => {
+    const [tank] = fullLanes({
+      lanes: [{ ...lane('lane:b1', 'Terror Tank'), turrets: { count: 3, max: 4 } }],
+      orders: [order('s1', BARRACKS, { laneId: 'lane:b1', clickAt: 12, startAt: 12, endAt: 47 })],
+    });
+
+    expect(tank.rightLabel).toEqual({ text: 'turrets 3/4', tone: 'muted' });
+    // The turret button of the editor replaces that label (Mazar 2026-12-02): it knows the unit of the lane.
+    expect(tank.turrets).toEqual({ count: 3, max: 4, unitId: BARRACKS.id });
+  });
+
   it('should put an order outside any lane on the starting base, without decoration', () => {
     const [base] = fullLanes({
       lanes: [{ ...lane('lane:base', 'Operating Tower'), isStarting: true }],

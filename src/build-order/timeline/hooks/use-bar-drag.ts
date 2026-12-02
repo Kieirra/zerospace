@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { settleMarks } from './settle-marks.ts';
-import { findClickHandle, findStepMark, toDragDelta, toDragGhost, toEdgeScroll, toLaneIdAt, toPointerTime } from './use-bar-drag.helpers.ts';
+import {
+  findClickHandle,
+  findMoltenHandle,
+  findStepMark,
+  toDragDelta,
+  toDragGhost,
+  toEdgeScroll,
+  toLaneIdAt,
+  toPointerTime,
+} from './use-bar-drag.helpers.ts';
 import { isPastThreshold } from './use-selection-rect.helpers.ts';
 import { swallowNextClick } from './swallow-next-click.ts';
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
@@ -43,15 +52,22 @@ export const useBarDrag = (
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     const pressed = event.target instanceof Element ? event.target : null;
-    const handle = pressed && findClickHandle(pressed);
+    const clickHandle = pressed && findClickHandle(pressed);
+    // The chip of a molten form, its click handle aside.
+    const moltenChip = clickHandle ? null : pressed && findMoltenHandle(pressed);
+    const handle = moltenChip ?? clickHandle;
     const mark = handle ?? (pressed && findStepMark(pressed));
-    const uid = handle ? handle.dataset.clickUid : mark?.dataset.stepUid;
+    const uid = moltenChip ? moltenChip.dataset.moltenUid : handle ? handle.dataset.clickUid : mark?.dataset.stepUid;
     // A copy of a loop is never dragged.
     const isFixed = !handle && (mark?.dataset.copy !== undefined || (uid !== undefined && !editing.canDrag(uid)));
     if (!mark || !uid || isFixed || event.button !== 0 || !event.isPrimary || stopSession.current) return;
     const zone = event.currentTarget;
     const originRow = mark.closest<HTMLElement>('[data-lane-id]');
-    const source: DragSource = handle ? { kind: 'click', uid } : { kind: 'step', uid, laneId: originRow?.dataset.laneId ?? null };
+    const source: DragSource = moltenChip
+      ? { kind: 'molten', uid }
+      : handle
+        ? { kind: 'click', uid }
+        : { kind: 'step', uid, laneId: originRow?.dataset.laneId ?? null };
     const startX = event.clientX;
     const startY = event.clientY;
     const press = { x: startX, scrollLeft: frameRef.current?.scrollLeft ?? 0 };
@@ -82,7 +98,7 @@ export const useBarDrag = (
         setDrag(null);
         return;
       }
-      const ghost = source.kind === 'step' ? toDragGhost(lastX, grab, zoneNow, markRect, label) : null;
+      const ghost = source.kind === 'step' || source.kind === 'molten' ? toDragGhost(lastX, grab, zoneNow, markRect, label) : null;
       const laneRow = preview.laneId === null ? null : zone.querySelector(`[data-lane-id="${CSS.escape(preview.laneId)}"]`);
       if (ghost && laneRow) ghost.top = laneRow.getBoundingClientRect().top - zoneBox.top + rowOffset;
       current = { source, t: preview.at ?? target.t, target, preview, ghost };

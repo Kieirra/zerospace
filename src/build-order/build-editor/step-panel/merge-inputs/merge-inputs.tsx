@@ -8,15 +8,17 @@ interface MergeInputsProps {
   result: SimulationResult;
   catalog: BuildCatalog;
   onSelect: (stepUid: string) => void;
+  // 'Unit' for a molten form: the unit it marked (Mazar 2026-11-21).
+  title?: string;
 }
 
 // 'Inputs' of a merge (US-009): the units it took, a click (or Enter) selects the step that made each one; else, when
 // it never starts, how many of each input are free and which merges took the others.
-export const MergeInputs = ({ order, result, catalog, onSelect }: MergeInputsProps) => {
+export const MergeInputs = ({ order, result, catalog, onSelect, title = 'Inputs' }: MergeInputsProps) => {
   const rows = toTakenInputRows(order, result, catalog);
   return (
     <div className="flex flex-col gap-1">
-      <h4 className="text-muted">Inputs</h4>
+      <h4 className="text-muted">{title}</h4>
       {rows.length > 0 ? (
         <ul className="flex flex-col gap-0.5 tabular-nums">
           {rows.map(({ stepUid, entity, name, laneLabel, readyAt }, index) => (

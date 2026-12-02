@@ -1,4 +1,5 @@
-import { formatClock, getLongestWait } from '../../build-order.helpers.ts';
+import { formatClock, formatSupply, getLongestWait, isArmyStep, isOnBuildingStep, toCostParts, toStepKind } from '../../build-order.helpers.ts';
+import { toUpgradedUnitId } from '../../catalog/catalog.unit-upgrades.ts';
 import type { BuildCatalog, BuildEntity } from '../../build-order.types.ts';
 import type { OrderTiming, SimulationResult, StepTiming, WaitReason } from '../../engine/engine.types.ts';
 
@@ -33,6 +34,7 @@ export interface StepFact {
 export const toStepErrors = ({ diagnostics }: Pick<StepTiming, 'diagnostics'>) =>
   diagnostics.filter(({ severity }) => severity === 'error').map(({ message }) => message);
 
+
 // Times of the step read in its panel (Kieirra 2026-11-19), those of the former hover tooltip: Click when no Click at
 // field shows it (a unit made as soon as possible: when it entered its building's queue), Start, Ready; after its facts.
 export const toStepTimeRows = (
@@ -48,10 +50,13 @@ export const toStepTimeRows = (
   ...(timing.endAt === null ? [] : [{ label: 'Ready', value: formatClock(timing.endAt), isError: false }]),
 ];
 
-// 'Talent · Level 2', 'Event' (US-008); 'Merge · Molten Core', 'Replicate · Top bar' (US-009); null for any other step.
+// 'Talent · Level 2', 'Event' (US-008); 'Merge · Molten Core', 'Replicate · Top bar' (US-009); 'Molten · Molten Core',
+// 'Turret · Terror Tank' (Mazar 2026-11-21); null for any other step.
 export const toStepSubtitle = ({ category, level }: Pick<BuildEntity, 'category' | 'level'>, isCopy: boolean, requirement: string) => {
   if (isCopy) return 'Replicate · Top bar';
   if (category === 'merge') return `Merge · ${requirement}`;
+  if (category === 'molten') return `Molten · ${requirement}`;
+  if (category === 'turret') return `Turret · ${requirement}`;
   if (category === 'talent') return `Talent · Level ${level}`;
   return category === 'event' ? 'Event' : null;
 };
@@ -59,6 +64,8 @@ export const toStepSubtitle = ({ category, level }: Pick<BuildEntity, 'category'
 // The unit a merge or a copy waits for (US-009): the target of a copy; the first input of a merge that never starts
 // still missing, in recipe order; else the input it took ready the latest.
 export const toWaitedUnitName = (entity: BuildEntity, isCopy: boolean, order: OrderTiming | undefined, result: SimulationResult, catalog: BuildCatalog) => {
+  // A molten form waits for its unit, not for itself (Mazar 2026-12-02).
+  if (entity.category === 'molten') return catalog.get(toUpgradedUnitId(entity))?.name ?? entity.name;
   if (isCopy || entity.category !== 'merge') return entity.name;
   const missing = order?.inputStatus?.find(({ count, free }) => free < count)?.entityId;
   const last = order?.inputs?.reduce<NonNullable<OrderTiming['inputs']>[number] | undefined>(
@@ -102,6 +109,8 @@ const toWaitText = (reason: WaitReason, { requirement, unit, isRecruit }: WaitNa
       return isRecruit ? 'waits a mercenary slot' : 'waits a charge';
     case 'units':
       return `waits ${unit}`;
+    case 'energy':
+      return 'waits Molten Core energy';
     case 'reserved':
       return undefined;
   }
@@ -109,3 +118,22 @@ const toWaitText = (reason: WaitReason, { requirement, unit, isRecruit }: WaitNa
 
 // Max before min: a panel wider than the window sticks to its left edge.
 const clamp = (value: number, min: number, max: number) => Math.max(Math.min(value, max), min);
+
+// « Made in »: a queued step that is no merge nor copy, a step done on a building (transformation, turret). A molten form
+// has none: the Molten button alone picks its Molten Core (Mazar 2026-12-02).
+export const hasMadeIn = (entity: BuildEntity, isCopy: boolean) =>
+  (toStepKind(entity) !== 'timed' && !isArmyStep(entity) && !isCopy) || isOnBuildingStep(entity);
+
+// Facts of a merge, its cost (the supplement), of a copy, its energy and the supply of one unit (US-009), of a molten
+// form, its Molten Core energy. A copy started tells the energy it spent (twice on a molten unit).
+export const toXolFacts = (entity: BuildEntity, isCopy: boolean, copyEnergy?: number) => {
+  if (isCopy) {
+    return [
+      { label: 'Energy', value: String(copyEnergy ?? entity.replicateEnergy ?? '') },
+      { label: 'Supply', value: formatSupply(entity.supply / entity.count) },
+    ];
+  }
+  if (entity.category === 'molten') return entity.moltenEnergy === undefined ? [] : [{ label: 'Energy', value: String(entity.moltenEnergy) }];
+  if (entity.category !== 'merge') return [];
+  return toCostParts(entity.cost).map((value, index) => ({ label: index === 0 ? 'Cost' : '', value }));
+};

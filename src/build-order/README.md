@@ -79,6 +79,42 @@ There are no quantities, no click rules and no queue of 5 any more: one step is 
 The engine reports what it cannot place (missing producer, requirement, hero slot) as diagnostics on the steps, with
 the name and the time of the step they refer to.
 
+## Legion turrets
+
+- A turret (Flame Turret, Bomb Bay…, Mazar 2026-11-21) is installed on a Terror Tank or a Dreadnought, which are
+  buildings in the tool: a step with a click time, in the Research tab under its unit, on the lane of that unit. It
+  starts once the unit is finished; 100 Flux and 20 s each. The turrets of a unit are installed in parallel (Mazar
+  2026-11-21): each takes a place, never the research thread, so a second, third or fourth one starts without waiting
+  for the one before; on the timeline they overlap, one row each.
+- A Terror Tank takes 4 turrets, a Dreadnought 2, the same one several times if wanted; a turret is never removed nor
+  replaced in the game, and its cost and time stay the same (Mazar 2026-12-02). Once every unit of the simulated build
+  has its places taken, the cards of their turrets are disabled: « Turret limit reached: 1 Dreadnought × 2 turrets. ». A
+  turret beyond the places (from a link, a paste, or pinned on a full unit) stays in the build and never starts, on the
+  lane of its unit, where it can be removed; it takes no place, so the turrets after it still find theirs. The
+  simulation tells which units are full: in Auto, once every unit of the build is out with its places taken, « Turret
+  limit reached: 1 Dreadnought × 2 turrets, no place left for this one. »; pinned on a
+  unit whose places are taken, by turrets pinned there or in Auto, first come first served: « Terror Tank #1 is full
+  (4/4). » (Mazar 2026-12-02); without its unit in the build: « No Dreadnought to install it on. ». Removing the last
+  Terror Tank or Dreadnought of the build removes its turrets in Auto too; a pinned one goes with its own unit.
+  Duplicated or pasted with its unit, a pinned turret goes on the copy of the unit (Mazar 2026-12-02).
+- Turret button (Mazar 2026-12-02): in place of the right label of the lane of each unit, a button tells the places taken,
+  « + 3/4 ▼ ». A click opens the turrets of that unit; each click on one pins it there, clicked the second the unit is ready, so it
+  starts at once alongside the others. The list stays open to add several, greyed out once the unit is full; Escape, a
+  press outside or a scroll closes it.
+- Colors (Mazar 2026-12-02), those of the blue turret icons of the data (deep #042E4D, mid #0863A7, ice #8ACEF8), never
+  red, which reads as an error: the Terror Tank and Dreadnought bars keep the building shape in ice blue, like the Molten
+  Cores in pale lava, legend « Unit built as a building »; the turrets are mid blue chips outlined in ice blue, legend
+  « Turret »; the turret button is dark blue outlined in glowing ice blue with « + » and « ▼ », brighter on hover, filled
+  when open, steel with « ✓ » once the unit is full.
+- Auto: the first unit in lane order with a place left: the first Terror Tank takes its 4 turrets before the next one
+  gets any (kept, Mazar 2026-12-02). Each unit installs its turrets on its own: the tool has no queue shared between
+  units, the player picks the unit. Made in pins it on one unit; a card dropped on the lane of a unit pins it there, and
+  is refused on a unit whose places are all taken (Mazar 2026-12-02).
+- A turret added by a click on its card goes on the selected Terror Tank or Dreadnought when it has a place left, else
+  Auto. Its click time is the second the first such unit with a place left is ready (not the latest click of the build):
+  it starts at once, alongside the turrets already there.
+- « Copy as BO » does not write the unit a turret is pinned on (kept, Mazar 2026-12-02); the link keeps it.
+
 ## Xol
 
 The Xol make their tier 1 units with production charges, merge them into stronger units and copy units with
@@ -92,7 +128,9 @@ Replicate (US-009).
 - A unit enters its building when a charge is ready and spends it when it starts; it waits for the Hexite there, held
   by the strict reservation as any unit (only a recruit is spared). Idle for long, a building stores 4 charges: 4
   units ASAP come out in the same tick when the Hexite is there.
-- The charges show as the orange lines of the mercenary slots; the wait reads « waits a charge ».
+- Each charge ready shows as a small blue notch hanging from the top of the producer's lane (Mazar 2026-11-21), never
+  the orange line across the lane of a mercenary slot; the right label reads « charges 2/4 », the legend « Production
+  charge available », the wait « waits a charge ».
 - Overclocked Production (Misc): +1 charge at most and a recharge 25% faster (28 s), for the producers completed after
   the talent only (one still being built gets it).
 
@@ -126,6 +164,70 @@ Replicate (US-009).
   stun of 16 s (6 s with Efficient Replication). It shows on the lane of the free unit of its target ready the latest.
 - Its top bar energy (`topbarEnergyCosts` of the data) is never checked: the reserve is unknown. The energy spent by the
   copies started is told above the timeline: « Top bar energy not checked: 54 spent by Replicate. ».
+
+### Molten forms
+
+- A molten form (Mazar 2026-11-21) is a queued step with no building, in the Research tab under the Molten Core. Only
+  the tier 1 units can be molten: Molten Roller, Molten Xyther, Molten Spectron (the data also has the forms of the
+  merges, left out). It costs no resource but Molten Core energy: 100 for a Xyther or a Spectron, 50 per Roller (a pack
+  of 2 Rollers comes out at once). It takes 3 s and marks one unit of its target as molten. It starts once the Molten
+  Core is finished and a finished unit of its target is free and not molten yet (the oldest one: only a unit
+  already made can walk into the Molten Core, Mazar 2026-11-21). Without a time it is done as soon as possible, the
+  default. A molten form shows on the lane of the Molten Core it was done in, like what any building makes (one lane
+  per building, no « Molten » lane): on the row of the Molten Core, after it, each one a compact lava chip, the icon of
+  its unit and its number; forms of the same second sit side by side, each pushed right past the one before it. One
+  that never starts shows on its pinned Molten Core, else on the first one. Molten order: the forms that start are
+  numbered 1, 2, 3… by start, every unit together; the number shows in a dark pill outlined in lava at the right of the
+  form and of its unit (« 2·5 » on a pack of 2 Rollers both made molten; the unit is also outlined in lava). Hovering or
+  selecting the form or its unit draws a solid lava line between them; nothing at rest. The line runs along the middle of
+  the space between the chips of the Molten Core row and those of the row above (below), then goes into its form: it
+  never crosses the other molten forms nor hugs any chips (Mazar 2026-12-02). The numbers stay (Mazar 2026-12-02):
+  in reading mode nothing is hovered, they are the only visible link.
+- Drag the chip of the form sideways to choose its time, by whole seconds: never before the earliest it can be done
+  (its unit and its Molten Core ready); released within 3 s of it, the form goes back to « As soon as possible ». The
+  line reads « Molten 2:41 · Molten Core #1 » or « As soon as possible · 2:24 · Molten Core #1 ». Escape cancels, Undo
+  restores, a click selects the form. A chip that is part of a selection of several steps moves the whole selection, as
+  a step does (Mazar 2026-12-02).
+- Auto: the first finished Molten Core with the energy left (see Energy). The Molten button alone pins a form on one
+  Molten Core (Mazar 2026-12-02: no Made in, no drop on another lane): it is then clicked once that one is
+  finished, and spends its energy. The link keeps the pin; « Copy as BO » does not.
+- The Molten Core bars are pale lava (Mazar 2026-12-02), as light as the other buildings; legend « Molten Core ».
+- **Molten** button (Mazar 2026-12-02), at the end of the legend row, Xol only, greyed out without a Molten Core: at rest a
+  lava outline on dark, like « Molten order »; pressed, filled with lava like a molten form, and the pointer turns lava; a click on a Roller, Xyther or Spectron of the build and a click on a Molten
+  Core, in either order, add a molten form linked to that unit step and pinned on that Molten Core, then the mode ends
+  (the form is selected). The form waits for a unit of that step, never another, and keeps it: until the form starts, an
+  Auto form or a merge takes the units of that step only when no other one is free. A unit step already linked gets a
+  second form while it has units left without one (a pack of 2 Rollers), else its form moves to the Molten Core
+  clicked. Escape or the button again leaves the mode, so does removing the last Molten Core; a click on another mark
+  does nothing. Removing the unit step removes its forms, also when the unit goes with its building; a copy of a form
+  goes with the copy of its unit, else is linked to none, and on the copy of its Molten Core when copied with it. The link keeps it
+  (`[ref, producer, at, 0, unitIndex]`); « Copy as BO » does not.
+- The energy of each Molten Core follows the mercenary slots (Mazar 2026-11-21), with its own mark: a small lava
+  triangle standing on the bottom of its lane when its construction ends, then each time its recharge passes a step of
+  50, the cheapest form (Mazar 2026-12-02: one every 3 s would crowd the lane), never the orange line of a mercenary
+  slot. The right label reads the energy at the end of the build, « energy 65/100 »; the tooltip « Molten Core energy 3:12 · 100/100 ».
+  Legend: « Molten unit », « Molten order », « Molten Core energy available ».
+- Its panel: « Molten · Molten Core » (« Molten Core #2 » when there are several), Unit (the unit it marked, a click selects its step). The panel of the unit:
+  « Molten » (« Molten Xyther 1:40 »).
+- A molten unit is never merged any more (Mazar 2026-11-21): a merge takes only units not molten; one that never gets
+  its units says why: « Never starts: 1 Xyther missing (1 turned Molten). » (Mazar 2026-12-02). A Replicate copy
+  can take it, for twice the top bar energy (patch of 2026-08-11, checked by Mazar): a unit not molten goes first, the
+  cheaper; the panel of the copy tells the energy it spent. « Copy a Molten unit » in the panel of a copy of a Roller,
+  Xyther or Spectron (Mazar 2026-12-02) makes it take a molten unit only, waiting for one (« Never starts: no
+  Molten Xyther to replicate. » when none comes); the timeline reads « Replicate Molten Xyther », the link keeps it
+  (`[ref, -2, at, 2]`), another target drops it. The copy of a molten unit comes out molten (Mazar 2026-11-21):
+  outlined in lava, never merged. Molten or not is what the unit was when the copy started: a unit that turns
+  molten during its copy gives a copy not molten, at the price paid.
+- Energy (Mazar 2026-11-21): each Molten Core has its own reserve, read in the data for the Molten Core only (the
+  energy of an Idal Conduit is another matter): `startingEnergy` when its construction ends (100), `energy` its maximum
+  (100), `energyRegen` a second (1). The recharge comes 3 s at a time, every 3 s (`MOLTEN_CORE_ENERGY_PULSE_SECONDS`,
+  observed in game by Mazar 2026-12-02, not in the data), up to its maximum. A full Molten Core does not recharge:
+  the first gain comes 3 s after the form that took it below 100, then every 3 s while it is below; the energy gained
+  when an enemy unit dies on it stays out of the tool. A molten form is done in the first finished Molten Core, in lane
+  order, with the energy for it (its pinned one alone when pinned), which spends it; when none has enough, it waits:
+  « waits Molten Core energy » in its panel, « never enough Molten Core energy » if it never starts. On the timeline a
+  form shows no wait, for now (Mazar 2026-12-02): no click mark, no dotted line, no « +0:51 ». The tile and the panel
+  of a molten form show its energy.
 
 ### World Forge and talents
 
@@ -207,8 +309,8 @@ A Replicate copy is the queued tuple of its target with the producer `-2` (`[ref
   a rectangle that selects the steps it touches (added with Ctrl/Cmd/Shift). A click in the void or Escape clears the
   selection.
 - Step panel (one step selected): its errors, **Click at** (`m:ss` or seconds, Enter or leaving the field records it,
-  Escape restores it; optional for a unit, « As soon as possible » when empty), **Made in** for a unit or a
-  transformation (Auto or one of the lanes able to make it), **Loop until the end** for a unit (« ∞ » before its name
+  Escape restores it; optional for a unit, « As soon as possible » when empty), **Made in** for a unit, a
+  transformation or a turret (Auto or one of the lanes able to make it), **Loop until the end** for a unit (« ∞ » before its name
   on the timeline; the copies of its loop can be neither moved nor deleted, a click on one selects the step), then its
   times read only: Click (only for a unit made as soon as possible: when it entered its building's queue; else the
   Click at field shows it), Start with why it waited (« Never starts » in red), Ready; **View on wiki** (new tab) and
@@ -464,15 +566,26 @@ Steps prioritized with ★ (targets in the code) and the priorities of the score
 
 Open data points:
 
-- **PO8**: research locations of Grell, the Legion and the Xol, and `veterancy` of the Protectorate;
-- **PO10**: some units have no producer in the data (Arkanid, Seedling, Valkaru Beast).
+- **PO8**: the research locations of Grell are deduced from the data, to be confirmed by Kieirra; `veterancy` of the
+  Protectorate and Grell Biomass Healing have none and are left out;
+- **PO10**: some units have no producer in the data (Arkanid, Seedling, Valkaru Beast);
+- **PO11** (Mazar 2026-11-21): the Molten forms. The data gives the energy of the Molten Core (`startingEnergy`,
+  `energy`, `energyRegen`); not yet the energy a form costs: 50 per Roller, 100 per Xyther or Spectron
+  (`MOLTEN_ENERGY_COSTS`), only Roller, Xyther and Spectron can be molten. Observed in game by Mazar (2026-12-02), not
+  in the data: the recharge comes 3 at a time every 3 s, starting 3 s after the first form that takes a full Molten Core
+  below its maximum (`MOLTEN_CORE_ENERGY_PULSE_SECONDS`); the energy is taken when the unit walks into the Molten Core,
+  at the start of the form, and the form takes 3 s (`MOLTEN_DURATION_SECONDS`). From its start the unit is never merged;
+  it is molten at the end, so a copy waits while its unit is in the Molten Core. The energy gained when an enemy dies on
+  it stays out of the tool; a molten unit is never merged, a copy of it costs twice the energy.
 - Xol: the max of 4 production charges and the merge always in a power field are provisional (Kieirra 2026-11-20); the
-  top bar energy is not simulated. Unmerge, Anrubic merges, the Molten upgrades and Replicate on mercenary units are
-  left out.
-- The upgrades no building can host are absent from the tool for now (Legion Terror Tank and Dreadnought upgrades and
-  turrets, Xol molten units, Grell Biomass Healing, Protectorate Veterancy): they are done on a unit, which is no lane.
+  top bar energy is not simulated. Unmerge, Anrubic merges and Replicate on mercenary units are left out.
+- The upgrades no building can host are absent from the tool for now (Grell Biomass Healing, Protectorate Veterancy).
+  The upgrades done on a unit are on it: the Legion turrets on the lane of their Terror Tank or Dreadnought. The Xol
+  molten forms are on the lane of their Molten Core, linked to the unit they mark.
 - A unit made only by the building of its name is that building (Dreadnought, Terror Tank, Strider): the unit is absent,
   the building keeps its own cost and time and takes the unit's supply when it starts.
+- Legion turrets (Mazar 2026-11-21): cost and time from the `turrets` of the unit (100 Flux, 20 s each), slots from its
+  `maxTurrets` (Terror Tank 4, Dreadnought 2).
 
 ## Code
 
