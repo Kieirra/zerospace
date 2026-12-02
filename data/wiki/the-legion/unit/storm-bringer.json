@@ -17,7 +17,7 @@
   "armorType": "light",
   "energy": 100,
   "startingEnergy": 25,
-  "energyRegen": 1,
+  "energyRegen": 0.3333,
   "speed": 450,
   "vision": 1600,
   "size": 99.09901,

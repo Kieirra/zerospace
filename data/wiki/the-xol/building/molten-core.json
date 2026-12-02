@@ -23,7 +23,7 @@
   "armorRating": 1,
   "energy": 100,
   "startingEnergy": 100,
-  "energyRegen": 3,
+  "energyRegen": 1,
   "requires": [
     "the-xol/building/gyroforge",
     "the-xol/building/spectral-foundry",

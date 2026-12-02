@@ -49,7 +49,7 @@
         },
         {
           "label": "Health Regen",
-          "value": 9,
+          "value": 3,
           "unit": "/s"
         }
       ]

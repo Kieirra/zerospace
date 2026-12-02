@@ -14,7 +14,7 @@
   "armorRating": 1,
   "energy": 100,
   "startingEnergy": 20,
-  "energyRegen": 1.5,
+  "energyRegen": 0.5,
   "supplyProvided": 12,
   "unlocks": [
     "the-legion/building/barracks",

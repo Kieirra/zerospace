@@ -34,7 +34,7 @@
     },
     {
       "label": "Energy Regen",
-      "value": 1.5,
+      "value": 0.5,
       "unit": "/s"
     }
   ],

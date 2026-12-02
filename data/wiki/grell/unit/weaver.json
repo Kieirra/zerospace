@@ -17,7 +17,7 @@
   "armorType": "medium",
   "energy": 100,
   "startingEnergy": 80,
-  "energyRegen": 2.5,
+  "energyRegen": 0.8333,
   "speed": 650,
   "vision": 1600,
   "size": 138.8625,
