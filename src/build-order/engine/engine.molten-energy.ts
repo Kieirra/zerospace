@@ -1,7 +1,7 @@
 import { isMoltenSiteOf } from '../build-order.helpers.ts';
 import { MOLTEN_CORE_ENERGY_PULSE_SECONDS } from '../game-data/game-data.constants.ts';
 import { toTicks } from './engine.economy.ts';
-import { findFirstInLaneOrder } from './engine.state.ts';
+import { findFirstInLaneOrder, toCandidateInstances } from './engine.state.ts';
 import type { InstanceState, OrderState, SimulationState } from './engine.internal.types.ts';
 
 // Energy of the Molten Cores (Mazar 2026-11-21): each one has its own reserve, its starting energy when its construction
@@ -34,11 +34,10 @@ export const spendEnergy = (instance: InstanceState, cost: number, tick: number)
 };
 
 // The finished Molten Cores a form can be done in: the one it is pinned on, else every one.
-export const toMoltenSites = (order: OrderState, state: SimulationState) => {
-  const pinned = order.plan.producerUid === undefined ? undefined : state.instanceByUid.get(order.plan.producerUid);
-  const candidates = order.plan.producerUid === undefined ? state.instances : pinned ? [pinned] : [];
-  return candidates.filter((instance) => instance.readyTick <= state.tick && [...instance.ids].some((id) => isMoltenSiteOf(order.entity, id)));
-};
+export const toMoltenSites = (order: OrderState, state: SimulationState) =>
+  toCandidateInstances(state, order.plan.producerUid).filter(
+    (instance) => instance.readyTick <= state.tick && [...instance.ids].some((id) => isMoltenSiteOf(order.entity, id)),
+  );
 
 // The first of them, in lane order, with the energy for the form.
 export const findSiteWithEnergy = (order: OrderState, state: SimulationState) =>

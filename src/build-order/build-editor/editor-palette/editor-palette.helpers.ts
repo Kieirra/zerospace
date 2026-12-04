@@ -1,5 +1,5 @@
 import { toReplicateTarget } from '../../action-palette/action-palette.misc.ts';
-import { canProduceOn, toLaneProducers, toStepKind } from '../../build-order.helpers.ts';
+import { canProduceOn, isTurretUnitFull, toStepKind, toTurretUnitUids } from '../../build-order.helpers.ts';
 import { REPLICATE_UID } from '../../build-order.types.ts';
 import { toRequiredSteps } from '../../catalog/catalog.requires.ts';
 import { toLaneId } from '../../engine/engine.state.ts';
@@ -26,9 +26,9 @@ export const toTurretAddition = (
   result: Pick<SimulationResult, 'lanes'>,
   selectedStepUid: string | null,
 ): TurretAddition => {
-  const free = toLaneProducers(build, catalog).flatMap(({ uid, entity }) => {
+  const free = toTurretUnitUids(turret, build, catalog).flatMap((uid) => {
     const lane = result.lanes.find(({ id }) => id === toLaneId({ uid }));
-    if (!lane?.turrets || !turret.appliesTo.includes(entity.id) || lane.turrets.count >= lane.turrets.max) return [];
+    if (!lane?.turrets || isTurretUnitFull(lane.turrets)) return [];
     return [{ uid, at: Math.ceil(lane.readyAt) }];
   });
   const selected = free.find(({ uid }) => uid === selectedStepUid);

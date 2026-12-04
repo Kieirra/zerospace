@@ -4,6 +4,7 @@ import {
   isArmyStep,
   isMiscCategory,
   isOncePerBuild,
+  isTurretUnitFull,
   joinNames,
   toCapableProducerUids,
   toCostParts,
@@ -146,7 +147,7 @@ export const toTileDisabledReason = (
 const toTurretLimitReason = (entity: BuildEntity, catalog: BuildCatalog, lanes: Lane[] = []) => {
   if (entity.category !== 'turret') return null;
   const places = lanes.flatMap(({ entityId, turrets }) => (turrets && entity.appliesTo.includes(entityId) ? [turrets] : []));
-  if (places.length === 0 || places.some(({ count, max }) => count < max)) return null;
+  if (places.length === 0 || !places.every(isTurretUnitFull)) return null;
   const name = catalog.get(toUpgradedUnitId(entity))?.name ?? '';
   return `Turret limit reached: ${places.length} ${name} × ${places[0].max} turrets.`;
 };

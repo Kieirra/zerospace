@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useTimelineEditing } from '../timeline-editing.ts';
-import { isTurretUnitFull, toButtonStyle, toTurretCount } from './turret-button.helpers.ts';
+import { isTurretUnitFull } from '../../build-order.helpers.ts';
+import { toButtonStyle, toTurretCount } from './turret-button.helpers.ts';
 import { TurretMenu } from './turret-menu/turret-menu.tsx';
 import type { BuildCatalog } from '../../build-order.types.ts';
 import type { LaneTurrets } from '../timeline.types.ts';

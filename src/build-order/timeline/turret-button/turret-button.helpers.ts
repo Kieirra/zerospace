@@ -10,8 +10,6 @@ export const toTurretChoices = (catalog: BuildCatalog, unitId: string): BuildEnt
 // '3/4': the places taken, on the button of a Terror Tank or a Dreadnought.
 export const toTurretCount = ({ count, max }: TurretPlaces) => `${count}/${max}`;
 
-export const isTurretUnitFull = ({ count, max }: TurretPlaces) => count >= max;
-
 // In the turret colors (Mazar 2026-12-02): at rest a dark button outlined in the turret color, like the turret icons; open,
 // glowing; full, in steel, never a color of error.
 export const toButtonStyle = (isFull: boolean, isOpen: boolean): CSSProperties => ({

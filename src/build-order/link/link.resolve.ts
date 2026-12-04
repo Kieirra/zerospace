@@ -85,11 +85,13 @@ export const resolveBuildLink = (link: BuildLink, factionCatalog: SideCatalog, m
       },
     ];
   });
-  // A molten form keeps the unit it is linked to (Mazar 2026-12-02) when that unit is a step of the build of its type.
+  // A molten form keeps the unit it is linked to (Mazar 2026-12-02) when that unit is a step of the build of its type,
+  // never a Replicate copy.
   const linkedQueued = queued.map((step) => {
     const form = catalog.get(step.entityId);
     const unitIndex = unitIndexes.get(step.uid);
     if (form?.category !== 'molten' || unitIndex === undefined) return step;
+    if (link.queued[unitIndex]?.producerIndex === REPLICATE_INDEX) return step;
     const unit = queuedEntities[unitIndex];
     const unitUid = queuedUids.get(unitIndex);
     return unit?.category === 'unit' && unit.id === toUpgradedUnitId(form) && unitUid ? { ...step, unitUid } : step;

@@ -34,6 +34,12 @@ describe('Molten button', () => {
     expect(hasMoltenCore({ timed: build.timed.slice(0, 3) }, catalog)).toBe(false);
   });
 
+  it('should never pick a Replicate copy as the unit to link', () => {
+    const withCopy = { ...build, queued: [...build.queued, { uid: 'u4', entityId: XOL('unit/roller'), producerUid: REPLICATE_UID, at: 200 }] };
+
+    expect(toMoltenPick(withCopy, 'u4', catalog)).toBeNull();
+  });
+
   it('should add a form linked to the unit and pinned on the Molten Core', () => {
     const { build: linked, addedUid } = link();
 

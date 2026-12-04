@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createSimulationContext } from '../../engine/engine.ts';
 import { getCatalog, toBuild } from '../../engine/engine.wiki-fixtures.ts';
-import { isTurretUnitFull, toTurretChoices, toTurretCount } from './turret-button.helpers.ts';
+import { isTurretUnitFull } from '../../build-order.helpers.ts';
+import { toTurretChoices, toTurretCount } from './turret-button.helpers.ts';
 
 const CATALOG = createSimulationContext(toBuild('the-legion', null, []), getCatalog('the-legion'), null).catalog;
 

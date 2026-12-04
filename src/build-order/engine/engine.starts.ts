@@ -8,7 +8,7 @@ import { toMergeLaneId, toSupplyDelta } from './engine.merges.ts';
 import { findSiteWithEnergy, hasMoltenEnergy, spendEnergy } from './engine.molten-energy.ts';
 import { toNextCheckTick } from './engine.next-check.ts';
 import { comparePlanOrder, flushWait, insertSorted } from './engine.order-lists.ts';
-import { addInstance, areRequirementsReady, findFirstInLaneOrder, isReadyProducer, toLaneId } from './engine.state.ts';
+import { addInstance, areRequirementsReady, findFirstInLaneOrder, isReadyProducer, toCandidateInstances, toLaneId } from './engine.state.ts';
 import type { BuildEntity } from '../build-order.types.ts';
 import type { CompareOrders } from './engine.order-lists.ts';
 import type { InstanceState, OrderState, SimulationState, StartCheck } from './engine.internal.types.ts';
@@ -97,13 +97,6 @@ const findResearchInstance = (order: OrderState, state: SimulationState) => {
       !(isTransformation && instance.hasTransformation) &&
       !(isTurret && instance.turretCount >= instance.maxTurrets),
   );
-};
-
-// The pinned instance alone (none once its lane is gone), else every instance.
-const toCandidateInstances = (state: SimulationState, producerUid: string | undefined) => {
-  if (producerUid === undefined) return state.instances;
-  const pinned = state.instanceByUid.get(producerUid);
-  return pinned ? [pinned] : [];
 };
 
 const isSameReasons = (checks: StartCheck[], previous: (StartCheck | undefined)[]) =>

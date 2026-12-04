@@ -1,5 +1,6 @@
 import { isMoltenSiteOf } from '../build-order.helpers.ts';
 import { toUpgradedUnitId } from '../catalog/catalog.unit-upgrades.ts';
+import { isReplicateStep } from '../engine/engine.replicate.ts';
 import { withOptional } from './build-editor.helpers.ts';
 import type { Build, BuildCatalog, BuildEntity, QueuedStep } from '../build-order.types.ts';
 
@@ -20,11 +21,12 @@ export const hasMoltenForms = (catalog: BuildCatalog) => [...catalog.values()].s
 export const hasMoltenCore = (build: Pick<Build, 'timed'>, catalog: BuildCatalog) =>
   build.timed.some(({ entityId }) => isMoltenCore(entityId, catalog));
 
+// A Replicate copy is never a unit to link: it makes one unit, and may come out molten already.
 export const toMoltenPick = (build: Pick<Build, 'timed' | 'queued'>, uid: string, catalog: BuildCatalog): MoltenPick => {
   const timed = build.timed.find((step) => step.uid === uid);
   if (timed) return isMoltenCore(timed.entityId, catalog) ? { kind: 'core', uid } : null;
   const queued = build.queued.find((step) => step.uid === uid);
-  const entity = queued && catalog.get(queued.entityId);
+  const entity = queued && !isReplicateStep(queued) ? catalog.get(queued.entityId) : undefined;
   return entity?.category === 'unit' && findMoltenFormOf(entity.id, catalog) ? { kind: 'unit', uid } : null;
 };
 

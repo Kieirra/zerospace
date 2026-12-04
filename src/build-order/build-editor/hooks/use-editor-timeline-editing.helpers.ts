@@ -1,4 +1,4 @@
-import { canProduceOn, formatClock, isArmyStep, toLaneProducers, toStepKind } from '../../build-order.helpers.ts';
+import { canProduceOn, formatClock, isArmyStep, isTurretUnitFull, toStepKind, toTurretUnitUids } from '../../build-order.helpers.ts';
 import { REPLICATE_UID } from '../../build-order.types.ts';
 import { LANE_ID_PREFIX } from '../../engine/engine.constants.ts';
 import { toLaneId } from '../../engine/engine.state.ts';
@@ -60,11 +60,11 @@ const toTurretDrop = (
   at: number,
 ): EditorAction | typeof REFUSED_DROP => {
   const laneUid = toLaneUid(laneId);
-  const lane = toLaneProducers(build, catalog).find(({ uid }) => uid === laneUid);
-  if (!lane || !turret.appliesTo.includes(lane.entity.id)) return { type: 'add-timed', entityId: turret.id, at };
+  const unitUid = toTurretUnitUids(turret, build, catalog).find((uid) => uid === laneUid);
+  if (unitUid === undefined) return { type: 'add-timed', entityId: turret.id, at };
   const places = result.lanes.find(({ id }) => id === laneId)?.turrets;
-  if (places && places.count >= places.max) return REFUSED_DROP;
-  return { type: 'add-timed', entityId: turret.id, at, producerUid: lane.uid };
+  if (places && isTurretUnitFull(places)) return REFUSED_DROP;
+  return { type: 'add-timed', entityId: turret.id, at, producerUid: unitUid };
 };
 
 // Units pinned on the lane under the pointer if it can make them all, else refused (Kieirra 2026-11-19). Moved straight

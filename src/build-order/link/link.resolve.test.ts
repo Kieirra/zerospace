@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { STEAM_BUILD_ID } from '../../shared/site.constants.ts';
 import { getCatalog } from '../engine/engine.wiki-fixtures.ts';
 import { decodeBuildCode, encodeBuild } from './link.codec.ts';
+import { REPLICATE_INDEX } from './link.constants.ts';
 import { resolveBuildLink } from './link.resolve.ts';
 import type { Build, BuildLink, KnownSides } from '../build-order.types.ts';
 
@@ -186,6 +187,23 @@ describe('Link v3: unit upgrade pinned on a wrong building', () => {
     });
 
     expect(build.queued.filter(({ entityId }) => entityId.endsWith('molten-xyther')).map(({ producerUid }) => producerUid)).toEqual([undefined, 's2']);
+  });
+
+  it('should drop the link of a molten form to a Replicate copy, and keep the one to a unit', () => {
+    const { build } = resolveSide('the-xol', {
+      timed: [
+        { ref: 'b.xyther-assembler', at: 5, producerIndex: null },
+        { ref: 'b.molten-core', at: 55, producerIndex: null },
+      ],
+      queued: [
+        { ref: 'u.xyther', producerIndex: null, at: null },
+        { ref: 'u.xyther', producerIndex: REPLICATE_INDEX, at: 200 },
+        { ref: 'r.molten-xyther', producerIndex: 1, at: null, unitIndex: 1 },
+        { ref: 'r.molten-xyther', producerIndex: 1, at: null, unitIndex: 0 },
+      ],
+    });
+
+    expect(build.queued.filter(({ entityId }) => entityId.endsWith('molten-xyther')).map(({ unitUid }) => unitUid)).toEqual([undefined, 's3']);
   });
 });
 

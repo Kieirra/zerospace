@@ -2,21 +2,9 @@ import { MoltenNumber } from '../molten-number/molten-number.tsx';
 import { RemovableMark } from '../removable-mark/removable-mark.tsx';
 import { BAR_LABEL_MIN_PX } from '../timeline.constants.ts';
 import { toItemButtonProps } from '../timeline.helpers.ts';
-import { toBarWidthPx, toLabelRoom, toMoltenChipWidthPx, toVisibleLabel } from './timeline-bar.helpers.ts';
+import { toBarShapeStyle, toItemWidthPx, toLabelRoom, toVisibleLabel } from './timeline-bar.helpers.ts';
 import { useTimelineMetrics } from '../timeline.metrics.ts';
-import {
-  BAR_STYLES,
-  MERCENARY_BUILDING_STYLE,
-  MOLTEN_FORM_STYLE,
-  MOLTEN_SITE_STYLE,
-  MOLTEN_UNIT_STYLE,
-  RESEARCH_BUILDING_STYLE,
-  TURRET_STYLE,
-  WAR_MACHINE_STYLE,
-  toErrorFillStyle,
-  toHighlightStyle,
-  toSelectedStyle,
-} from '../timeline.styles.ts';
+import { toErrorFillStyle, toHighlightStyle, toSelectedStyle } from '../timeline.styles.ts';
 import type { TimelineItem, TimelineItemEvents, TimeScale } from '../timeline.types.ts';
 
 interface TimelineBarProps {
@@ -32,9 +20,6 @@ interface TimelineBarProps {
   isSelected?: boolean;
   events: TimelineItemEvents;
 }
-
-const MOLTEN_STYLES = { form: MOLTEN_FORM_STYLE, unit: MOLTEN_UNIT_STYLE, site: MOLTEN_SITE_STYLE };
-const LEGION_STYLES = { machine: WAR_MACHINE_STYLE, turret: TURRET_STYLE };
 
 // The entity icon shows from this width; the name needs BAR_LABEL_MIN_PX more.
 const ICON_MIN_PX = 20;
@@ -60,19 +45,8 @@ export const TimelineBar = ({
   events,
 }: TimelineBarProps) => {
   const { rowHeight, barHeight } = useTimelineMetrics();
-  const width =
-    item.molten === 'form'
-      ? toMoltenChipWidthPx(endAt - startAt, contentInset, scale.pixelsPerSecond)
-      : toBarWidthPx(endAt - startAt, item.shape === 'unit', contentInset, scale.pixelsPerSecond);
-  const shapeStyle = item.isMercenary
-    ? MERCENARY_BUILDING_STYLE
-    : item.molten
-      ? MOLTEN_STYLES[item.molten]
-      : item.legion
-        ? LEGION_STYLES[item.legion]
-        : item.isResearchBuilding
-        ? RESEARCH_BUILDING_STYLE
-        : BAR_STYLES[item.shape];
+  const width = toItemWidthPx(item, endAt - startAt, contentInset, scale.pixelsPerSecond);
+  const shapeStyle = toBarShapeStyle(item);
   return (
     <RemovableMark item={item} left={startAt * scale.pixelsPerSecond + (item.shiftPx ?? 0)} top={item.row * rowHeight + (rowHeight - barHeight) / 2}>
       <button

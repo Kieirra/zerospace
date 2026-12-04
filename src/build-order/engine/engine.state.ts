@@ -82,6 +82,13 @@ export const toLaneId = (instance: Pick<InstanceState, 'uid'>) => `${LANE_ID_PRE
 // Lane order of an instance: the base first, then (at, index in timed).
 export const getLaneRank = (state: SimulationState, instance: InstanceState) => state.laneRank.get(instance.uid) ?? Infinity;
 
+// The pinned instance alone (none once its lane is gone), else every instance.
+export const toCandidateInstances = (state: SimulationState, producerUid: string | undefined) => {
+  if (producerUid === undefined) return state.instances;
+  const pinned = state.instanceByUid.get(producerUid);
+  return pinned ? [pinned] : [];
+};
+
 // First candidate in lane order that passes `isFree`.
 export const findFirstInLaneOrder = (
   state: SimulationState,

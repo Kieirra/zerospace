@@ -3,7 +3,7 @@ import { getStartingBuildingId } from './catalog/catalog.helpers.ts';
 import { WAIT_REASONS } from './engine/engine.constants.ts';
 import { toTicks } from './engine/engine.economy.ts';
 import type { Build, BuildCatalog, BuildEntity, EntityCategory, Side, TimedStep } from './build-order.types.ts';
-import type { OrderTiming, WaitReason } from './engine/engine.types.ts';
+import type { OrderTiming, TurretPlaces, WaitReason } from './engine/engine.types.ts';
 
 export const formatClock = (seconds: number) => {
   const total = Math.max(0, Math.round(seconds));
@@ -127,6 +127,15 @@ export const toMoltenSiteUids = (form: Pick<BuildEntity, 'requires'>, build: Pic
   toLaneProducers(build, catalog)
     .filter(({ entity }) => isMoltenSiteOf(form, entity.id))
     .map(({ uid }) => uid);
+
+// Lanes of the Terror Tanks or Dreadnoughts a turret is installed on, in lane order (Mazar 2026-11-21).
+export const toTurretUnitUids = (turret: Pick<BuildEntity, 'appliesTo'>, build: Pick<Build, 'timed'>, catalog: BuildCatalog) =>
+  toLaneProducers(build, catalog)
+    .filter(({ entity }) => turret.appliesTo.includes(entity.id))
+    .map(({ uid }) => uid);
+
+// Every place of a Terror Tank or a Dreadnought is taken (Mazar 2026-12-02).
+export const isTurretUnitFull = ({ count, max }: TurretPlaces) => count >= max;
 
 // The lane `laneUid` of the build can make the unit.
 export const canProduceOn = (unit: BuildEntity, laneUid: string, build: Pick<Build, 'timed'>, catalog: BuildCatalog) =>

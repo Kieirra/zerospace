@@ -66,6 +66,9 @@ export const useMoltenLink = ({ build, catalog, editing, dispatch, onLinked }: M
       onToggle: pick,
       onSelectRect: () => undefined,
       canDrag: () => false,
+      // A molten chip or a click handle is pressed without asking canDrag: their drop does nothing either.
+      previewDrop: () => null,
+      onDrop: () => undefined,
     };
   }, [editing, isAvailable, isActive, canLink, picked, build, catalog]);
 

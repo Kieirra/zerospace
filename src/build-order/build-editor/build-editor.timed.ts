@@ -1,4 +1,4 @@
-import { toLaneProducers } from '../build-order.helpers.ts';
+import { toTurretUnitUids } from '../build-order.helpers.ts';
 import { HORIZON_SECONDS } from '../engine/engine.constants.ts';
 import { toUidNumber, withOptional } from './build-editor.helpers.ts';
 import type { Build, BuildCatalog, TimedStep } from '../build-order.types.ts';
@@ -49,10 +49,9 @@ const updateTimedAt = (build: Build, uids: string[], toAt: (step: TimedStep) => 
 // A turret goes with the last Terror Tank or Dreadnought of the build (Mazar 2026-12-02): in Auto it had no unit left to
 // go on; a pinned one already left with its own.
 export const dropOrphanTurrets = (build: Build, catalog: BuildCatalog) => {
-  const unitIds = new Set(toLaneProducers(build, catalog).map(({ entity }) => entity.id));
   const timed = build.timed.filter(({ entityId }) => {
     const entity = catalog.get(entityId);
-    return entity?.category !== 'turret' || entity.appliesTo.some((unitId) => unitIds.has(unitId));
+    return entity?.category !== 'turret' || toTurretUnitUids(entity, build, catalog).length > 0;
   });
   return timed.length === build.timed.length ? build : { ...build, timed };
 };
