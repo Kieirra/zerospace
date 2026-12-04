@@ -21,36 +21,37 @@ weaknesses:
 ---
 
 ```bo
-1. Barracks
-   -> when 0:00: Free Corsair Mercenary Outpost
-   -> when 0:00: Prospector
+1. Prospector
    -> when 0:05: Supply Platform
-   goal: Start the Barracks and the Mercenary Outpost right away
-2. when 0:47: Operating Tower
-   -> when Barracks done: Commando
-   -> when Free Corsair Mercenary Outpost done: Corsair Rover
-   -> when 1:52: Prospector
+   -> Barracks
+   -> when 0:43: Free Corsair Mercenary Outpost
+   goal: Start the Barracks and the Mercenary Outpost as soon as you can
+2. when 1:20: Operating Tower
+   -> when 1:27: Commando
+   -> Prospector
    -> when 2:05: Assembly Plant (loop Titan)
-   -> when 2:06: Assembly Plant (loop Titan)
-   -> when 2:12: Mechanical Research Lab
+   -> when 2:17: Assembly Plant (loop Titan)
    -> when 2:23: Prospector
-   -> when 2:52: Prospector
-   -> when 2:57: Reinforced Matrix
-   -> when 2:57: Antimatter Boosters
-   -> when Assembly Plant done: Predator
+   -> when 2:47: Corsair Rover
+   goal: Expand, raid with the Corsair Rovers and start two Assembly Plants
+3. when Assembly Plant done: Predator
    -> Predator
+   -> when 3:13: Prospector
+   -> when 3:24: Mechanical Research Lab
    -> when 3:31: Supply Platform + Predator
    -> when 3:51: Predator
    -> when 3:59: Predator
    -> when 4:02: Supply Platform
+   -> when 4:03: Reinforced Matrix
    -> when 4:13: Titan
    -> when 4:21: Titan
    -> when 4:44: Supply Platform
-   goal: Raid with Corsair Rovers while you expand and build up two Assembly Plants
-3. when 5:00: Operating Tower
-   -> when 5:14: Assembly Plant
-   -> when 5:29: War Foundry
-   -> when 5:29: Mobile Discharge
+   -> when 4:48: Antimatter Boosters
+   goal: Get to four Prospectors and add Predators or Titans with their upgrade
+4. when 5:00: Operating Tower
+   -> when 5:30: Assembly Plant
+   -> when 6:01: War Foundry
+   -> when War Foundry done: Mobile Discharge
    goal: Take your third base and get ready for Juggernauts
 ```
 
