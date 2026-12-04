@@ -54,10 +54,7 @@
       },
       "hotkey": "F",
       "energyCost": 75,
-      "range": 1600,
-      "excludedTargets": [
-        "Air"
-      ]
+      "range": 1600
     },
     {
       "name": "Siphon Life",
