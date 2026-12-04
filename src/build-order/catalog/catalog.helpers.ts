@@ -5,6 +5,7 @@ import {
   MERCENARY_BUILDING_REQUIRES,
   MERCENARY_TIER_BUILDINGS,
   MERCENARY_UNIT_TIERS,
+  MOLTEN_SITE_ID,
   PRODUCTION_CHARGES_OVERRIDES,
   SUPPLY_PROVIDED_OVERRIDES,
 } from '../game-data/game-data.constants.ts';
@@ -12,6 +13,7 @@ import { isMadeByCharge, toMergeCost, toXolFields } from './catalog.merges.ts';
 import { toMiscEntities } from './catalog.misc.ts';
 import { toNameKinds } from './catalog.names.ts';
 import { toOfferedEntities } from './catalog.offer.ts';
+import { toUnitUpgradeFields, toUpgradedUnitId } from './catalog.unit-upgrades.ts';
 import type { EconomyStat } from '../../wiki/wiki-data.types.ts';
 import type { Entity } from '../../wiki/wiki.types.ts';
 import type { HeroOverride, MercenaryTier } from '../game-data/game-data.constants.ts';
@@ -69,7 +71,10 @@ export const toSideEntities = (
       .sort(byOrderThenName)
       .map((entity) => {
         const built = toBuildEntity(entity, side.kind, findImageUrl(entity.id));
-        return built.category === 'merge' ? { ...built, cost: toMergeCost(entity, entities) } : built;
+        if (built.category === 'merge') return { ...built, cost: toMergeCost(entity, entities) };
+        const upgraded = { ...built, ...toUnitUpgradeFields(built, entities) };
+        // A molten form has no portrait: the one of its unit (Mazar 2026-11-21).
+        return upgraded.category === 'molten' && !upgraded.imageUrl ? { ...upgraded, imageUrl: findImageUrl(toUpgradedUnitId(upgraded)) } : upgraded;
       }),
   );
 
@@ -141,6 +146,14 @@ export const toBuildEntity = (
     supplyProvided: toSupplyProvided(entity),
     economy: toEconomy(entity),
     productionCharges: entity.productionCharges ?? PRODUCTION_CHARGES_OVERRIDES[entity.id],
+    // The energy reserve of the Molten Core only (Mazar 2026-11-21): the energy of any other building (Idal Conduit) is
+    // not the one a molten form spends.
+    ...(entity.id === MOLTEN_SITE_ID &&
+      entity.energy !== undefined && {
+        energyMax: entity.energy,
+        energyStart: entity.startingEnergy ?? entity.energy,
+        energyRegen: entity.energyRegen ?? 0,
+      }),
     ...toXolFields(entity),
   };
 };

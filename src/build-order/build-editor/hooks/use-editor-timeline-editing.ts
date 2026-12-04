@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { simulateBuild } from '../../engine/engine.ts';
+import { findStepOrder } from '../build-editor.helpers.ts';
 import { toTargetUids } from '../build-editor.targets.ts';
+import { toTurretAddition } from '../editor-palette/editor-palette.helpers.ts';
 import { INITIAL_EDITOR_STATE, editorReducer } from '../build-editor.reducer.ts';
 import {
   REFUSED_DROP,
@@ -9,6 +11,7 @@ import {
   toDropAction,
   toDropLabel,
   toLaneUid,
+  toMoltenDropLabel,
   toSamePlace,
   toSamePlaceAt,
   toStepAt,
@@ -71,9 +74,10 @@ export const useEditorTimelineEditing = ({ build, context, result, selection, di
         if (!next.build || !stepUid) return toSamePlace(null);
         const simulated = simulateBuild(next.build, context);
         const preview = {
-          label: toDropLabel(action, stepUid, next.build, simulated),
+          label: source.kind === 'molten' ? toMoltenDropLabel(stepUid, next.build, simulated) : toDropLabel(action, stepUid, next.build, simulated),
           isSamePlace: false,
-          at: toStepAt(next.build, stepUid) ?? null,
+          // A molten form: where it would start, the line of its chip drag.
+          at: source.kind === 'molten' ? (findStepOrder(simulated, stepUid)?.startAt ?? null) : (toStepAt(next.build, stepUid) ?? null),
           laneId: action.type === 'move-to-lane' || action.type === 'add-queued' ? target.laneId : null,
           added: action.type === 'add-queued' ? toAddedMark(next.build, simulated, context.catalog, stepUid) : undefined,
         };
@@ -88,6 +92,13 @@ export const useEditorTimelineEditing = ({ build, context, result, selection, di
       onDuplicate: (stepUids) => commands.current.onDuplicate(stepUids),
       targetUids: new Set(toTargetUids(build)),
       onSetTarget: (stepUids, isTarget) => dispatch({ type: 'set-target', uids: stepUids, isTarget }),
+      // Pinned on the unit of the lane as soon as possible, never on another one (Mazar 2026-12-02).
+      onAddTurret: (laneId, turretId) => {
+        const turret = context.catalog.get(turretId);
+        const laneUid = toLaneUid(laneId);
+        const addition = turret && laneUid !== null ? toTurretAddition(turret, build, context.catalog, result, laneUid) : null;
+        if (addition?.producerUid === laneUid) dispatch({ type: 'add-timed', entityId: turretId, ...addition });
+      },
     };
   }, [selectedUids, select, toggle, selectMany, clear, build, context, result, dispatch]);
   return { editing, toPasteTarget: () => pasteTarget.current };

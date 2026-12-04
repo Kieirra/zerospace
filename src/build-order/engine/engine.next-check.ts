@@ -9,7 +9,7 @@ import type { Resource, SimulationContext } from './engine.types.ts';
 // First tick at which a start check may give another reason than in the last full pass, or a queued order may be
 // released, when nothing is released, started or ended before (those always run a full pass). Between the two, the
 // bank only grows at the current rate: a resource wait ends no earlier than this rate says. A worker spawn, a mercenary
-// stack, the setup hero, a click time or the time `at` of a queued step change it without such an event, so their
+// stack, a gain of Molten Core energy, the setup hero, a click time or the time `at` of a queued step change it without such an event, so their
 // ticks bound it too. An emptying pit only slows the income: the check comes early, never late. With an order ready
 // to start but held, no skip.
 export const toNextCheckTick = (state: SimulationState, context: SimulationContext, checks: StartCheck[]) => {
@@ -29,9 +29,11 @@ export const toNextCheckTick = (state: SimulationState, context: SimulationConte
 // Without the next click time, a building could start late with no error to show (Kieirra 2026-11-19).
 const getNextEventTick = (state: SimulationState) => {
   let tick = Infinity;
-  for (const { mine, stacks } of state.instances) {
+  for (const { mine, stacks, energyNextTick } of state.instances) {
     if (mine && mine.workers < mine.economy.workers) tick = Math.min(tick, mine.nextWorkerTick);
     if (stacks?.nextTick !== undefined) tick = Math.min(tick, stacks.nextTick);
+    // A molten form waiting for energy (Mazar 2026-12-02).
+    if (energyNextTick !== undefined) tick = Math.min(tick, energyNextTick);
   }
   // A timed order held by the optimizer chain is released by a start, which always runs a full pass.
   const nextTimed = state.timedOrders[state.timedCursor];

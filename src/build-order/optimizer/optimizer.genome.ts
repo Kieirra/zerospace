@@ -122,11 +122,12 @@ export const toGeneStep = (gene: Gene, base: Pick<GenomeBase, 'steps' | 'context
   return { entity, producerUid: step?.producerUid, uid: gene.kind === 'added' ? gene.key : gene.uid };
 };
 
-// Talents, events (Misc), Replicate copies and steps of unknown duration never move (Kieirra 2026-11-29).
+// Talents, events (Misc), Replicate copies and steps of unknown duration never move (Kieirra 2026-11-29); nor the Xol
+// molten forms (Mazar 2026-12-02): each keeps the time the player chose, or stays as soon as possible.
 export const isFrozenStep = (step: TimedStep | QueuedStep, catalog: BuildCatalog) => {
   if (step.producerUid === REPLICATE_UID) return true;
   const entity = catalog.get(step.entityId);
-  return !entity || isMiscCategory(entity) || entity.duration === null;
+  return !entity || isMiscCategory(entity) || entity.category === 'molten' || entity.duration === null;
 };
 
 // Supply building of a faction: a building that gives supply, never a base.

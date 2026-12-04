@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { STEAM_BUILD_ID } from '../../shared/site.constants.ts';
 import { getCatalog } from '../engine/engine.wiki-fixtures.ts';
 import { decodeBuildCode, encodeBuild } from './link.codec.ts';
+import { REPLICATE_INDEX } from './link.constants.ts';
 import { resolveBuildLink } from './link.resolve.ts';
 import type { Build, BuildLink, KnownSides } from '../build-order.types.ts';
 
@@ -151,6 +152,58 @@ describe('Link v3: tolerant resolution', () => {
 
     expect(resolved.build.heroId).toBe('protectorate/hero/prefect-aster');
     expect(resolved).toMatchObject({ isDataVersionChanged: true, linkDataVersion: 'old' });
+  });
+});
+
+// Upgrades done on a unit (Mazar 2026-11-21): a turret or a molten form pinned on a building that cannot take it.
+describe('Link v3: unit upgrade pinned on a wrong building', () => {
+  const resolveSide = (factionId: string, fields: Partial<BuildLink>) =>
+    resolveBuildLink(toLink({ factionId, mercenaryId: null, heroRef: null, ...fields }), getCatalog(factionId), null);
+
+  it('should put a turret pinned on a building that is no unit with turrets back to Auto', () => {
+    const { build } = resolveSide('the-legion', {
+      timed: [
+        { ref: 'b.barracks', at: 0, producerIndex: null },
+        { ref: 'b.terror-tank', at: 200, producerIndex: null },
+        { ref: 'r.flame-turret', at: 340, producerIndex: 0 },
+        { ref: 'r.flame-turret', at: 360, producerIndex: 1 },
+      ],
+    });
+
+    expect(build.timed.filter(({ entityId }) => entityId.endsWith('flame-turret')).map(({ producerUid }) => producerUid)).toEqual([undefined, 's2']);
+  });
+
+  it('should put a molten form pinned on a building that is no Molten Core back to Auto', () => {
+    const { build } = resolveSide('the-xol', {
+      timed: [
+        { ref: 'b.xyther-assembler', at: 5, producerIndex: null },
+        { ref: 'b.molten-core', at: 55, producerIndex: null },
+      ],
+      queued: [
+        { ref: 'u.xyther', producerIndex: null, at: null },
+        { ref: 'r.molten-xyther', producerIndex: 0, at: null },
+        { ref: 'r.molten-xyther', producerIndex: 1, at: null },
+      ],
+    });
+
+    expect(build.queued.filter(({ entityId }) => entityId.endsWith('molten-xyther')).map(({ producerUid }) => producerUid)).toEqual([undefined, 's2']);
+  });
+
+  it('should drop the link of a molten form to a Replicate copy, and keep the one to a unit', () => {
+    const { build } = resolveSide('the-xol', {
+      timed: [
+        { ref: 'b.xyther-assembler', at: 5, producerIndex: null },
+        { ref: 'b.molten-core', at: 55, producerIndex: null },
+      ],
+      queued: [
+        { ref: 'u.xyther', producerIndex: null, at: null },
+        { ref: 'u.xyther', producerIndex: REPLICATE_INDEX, at: 200 },
+        { ref: 'r.molten-xyther', producerIndex: 1, at: null, unitIndex: 1 },
+        { ref: 'r.molten-xyther', producerIndex: 1, at: null, unitIndex: 0 },
+      ],
+    });
+
+    expect(build.queued.filter(({ entityId }) => entityId.endsWith('molten-xyther')).map(({ unitUid }) => unitUid)).toEqual([undefined, 's3']);
   });
 });
 

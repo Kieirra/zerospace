@@ -3,7 +3,7 @@ import { getStartingBuildingId } from './catalog/catalog.helpers.ts';
 import { WAIT_REASONS } from './engine/engine.constants.ts';
 import { toTicks } from './engine/engine.economy.ts';
 import type { Build, BuildCatalog, BuildEntity, EntityCategory, Side, TimedStep } from './build-order.types.ts';
-import type { OrderTiming, WaitReason } from './engine/engine.types.ts';
+import type { OrderTiming, TurretPlaces, WaitReason } from './engine/engine.types.ts';
 
 export const formatClock = (seconds: number) => {
   const total = Math.max(0, Math.round(seconds));
@@ -41,9 +41,10 @@ export const toCatalogMap = (entities: BuildEntity[]): BuildCatalog =>
 
 export type StepKind = 'timed' | 'queued';
 
-const QUEUED_CATEGORIES = new Set<EntityCategory>(['unit', 'harvester', 'hero', 'mercenary-unit', 'merge']);
+const QUEUED_CATEGORIES = new Set<EntityCategory>(['unit', 'harvester', 'hero', 'mercenary-unit', 'merge', 'molten']);
 
-// Units, harvesters, Altar heroes, recruits and merges are made as soon as possible; everything else has a click time.
+// Units, harvesters, Altar heroes, recruits, merges and molten forms are made as soon as possible; everything else has a
+// click time.
 export const toStepKind = ({ category }: Pick<BuildEntity, 'category'>): StepKind =>
   QUEUED_CATEGORIES.has(category) ? 'queued' : 'timed';
 
@@ -52,6 +53,12 @@ export const isBuildingCategory = ({ category }: Pick<BuildEntity, 'category'>) 
 
 // Talents and events (US-008): a click time, an effect applied by the engine, never an order.
 export const isMiscCategory = ({ category }: Pick<BuildEntity, 'category'>) => category === 'talent' || category === 'event';
+
+// A merge or a molten form has no producer: it takes units of the army, on their lane (US-009).
+export const isArmyStep = ({ category }: Pick<BuildEntity, 'category'>) => category === 'merge' || category === 'molten';
+
+// A transformation or a turret is done on one building of the build, pinned or Auto (the lane of a Terror Tank).
+export const isOnBuildingStep = ({ category }: Pick<BuildEntity, 'category'>) => category === 'transformation' || category === 'turret';
 
 // A research or a talent goes once in a build.
 export const isOncePerBuild = ({ category }: Pick<BuildEntity, 'category'>) => category === 'research' || category === 'talent';
@@ -111,6 +118,24 @@ export const toCapableProducerUids = (unit: BuildEntity, build: Pick<Build, 'tim
   toLaneProducers(build, catalog)
     .filter(({ entity, transformedInto }) => canProduce(unit, entity, transformedInto))
     .map(({ uid }) => uid);
+
+// A molten form is done in a Molten Core (Mazar 2026-11-21): the building it requires.
+export const isMoltenSiteOf = (form: Pick<BuildEntity, 'requires'>, buildingId: string) => form.requires.includes(buildingId);
+
+// Lanes of the Molten Cores a molten form can be done in, in lane order (Mazar 2026-11-21).
+export const toMoltenSiteUids = (form: Pick<BuildEntity, 'requires'>, build: Pick<Build, 'timed'>, catalog: BuildCatalog) =>
+  toLaneProducers(build, catalog)
+    .filter(({ entity }) => isMoltenSiteOf(form, entity.id))
+    .map(({ uid }) => uid);
+
+// Lanes of the Terror Tanks or Dreadnoughts a turret is installed on, in lane order (Mazar 2026-11-21).
+export const toTurretUnitUids = (turret: Pick<BuildEntity, 'appliesTo'>, build: Pick<Build, 'timed'>, catalog: BuildCatalog) =>
+  toLaneProducers(build, catalog)
+    .filter(({ entity }) => turret.appliesTo.includes(entity.id))
+    .map(({ uid }) => uid);
+
+// Every place of a Terror Tank or a Dreadnought is taken (Mazar 2026-12-02).
+export const isTurretUnitFull = ({ count, max }: TurretPlaces) => count >= max;
 
 // The lane `laneUid` of the build can make the unit.
 export const canProduceOn = (unit: BuildEntity, laneUid: string, build: Pick<Build, 'timed'>, catalog: BuildCatalog) =>

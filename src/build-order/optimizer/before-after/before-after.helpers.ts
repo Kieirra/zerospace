@@ -37,7 +37,7 @@ type ComparisonContext = Pick<SimulationContext, 'catalog' | 'rules' | 'values' 
 
 // The build before a run and the one applied (US-010, lot 7). The n-th ready order of an entity faces the n-th one, never
 // by uid: Rework moves and removes steps. Only the rows that change, by priority: Done, the copies of each production
-// building (lot 9), the bases, the heroes, the first of each unit type (deepest tech first), the counts at 1/3 and 2/3 of
+// building (lot 9), the bases, the heroes, the Xol molten forms, the first of each unit type (deepest tech first), the counts at 1/3 and 2/3 of
 // the original Done, the first of each tech building.
 // The ★ come first, in their order (lot 8), one row each, never cut, counted in the cap.
 export const toBeforeAfter = (
@@ -117,6 +117,9 @@ const toChangedRows = (before: ComparedRun, after: ComparedRun, context: Compari
       .map((entity) => toBuildingCountRow(entity, readyBefore.get(entity.id)?.length ?? 0, readyAfter.get(entity.id)?.length ?? 0)),
     ...entities.filter(({ economy }) => economy?.kind === 'hexite-base').flatMap(toRankRows),
     ...entities.filter(({ category }) => category === 'hero').flatMap(toRankRows),
+    // Each molten form and each turret that changes, by its n-th ready time (Mazar 2026-12-02): frozen, a form only comes
+    // earlier; a turret weighs as a research.
+    ...entities.filter(({ category }) => category === 'molten' || category === 'turret').flatMap(toRankRows),
     ...units.toSorted((a, b) => (techDepths.get(b.id) ?? 0) - (techDepths.get(a.id) ?? 0)).map(toFirstRow),
     ...counted.filter((entity) => entity !== undefined).map((entity) => toCountRow(entity, markers, readyBefore, readyAfter)),
     ...entities.filter((entity) => isTechBuilding(entity, requiredIds)).map(toFirstRow),

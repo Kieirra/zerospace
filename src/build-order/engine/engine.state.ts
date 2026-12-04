@@ -41,6 +41,7 @@ export const createState = (
     effectCursor: 0,
     modifiers: { fluxIncomePercent: 0, costs: [], durations: [], spawnOnFinish: [], productionCharges: [] },
     army: new Map(),
+    linkedMoltenOrders: orders.filter(({ entity, plan }) => entity.category === 'molten' && plan.unitUid !== undefined),
   };
   const starting = context.startingBuildingId ? context.catalog.get(context.startingBuildingId) : undefined;
   if (starting) addStartingInstance(state, starting, context);
@@ -61,6 +62,13 @@ export const addInstance = (state: SimulationState, entity: BuildEntity, uid: st
     productionOrder: null,
     researchOrder: null,
     hasTransformation: false,
+    turretCount: 0,
+    maxTurrets: entity.maxTurrets ?? 0,
+    ...(entity.energyMax !== undefined && {
+      energy: entity.energyStart ?? entity.energyMax,
+      energyMax: entity.energyMax,
+      energyRegen: entity.energyRegen ?? 0,
+    }),
     mine: entity.economy?.kind === 'hexite-base' ? createHexiteMine(entity.economy, readyTick) : undefined,
   };
   state.instances.push(instance);
@@ -73,6 +81,13 @@ export const toLaneId = (instance: Pick<InstanceState, 'uid'>) => `${LANE_ID_PRE
 
 // Lane order of an instance: the base first, then (at, index in timed).
 export const getLaneRank = (state: SimulationState, instance: InstanceState) => state.laneRank.get(instance.uid) ?? Infinity;
+
+// The pinned instance alone (none once its lane is gone), else every instance.
+export const toCandidateInstances = (state: SimulationState, producerUid: string | undefined) => {
+  if (producerUid === undefined) return state.instances;
+  const pinned = state.instanceByUid.get(producerUid);
+  return pinned ? [pinned] : [];
+};
 
 // First candidate in lane order that passes `isFree`.
 export const findFirstInLaneOrder = (
@@ -94,6 +109,14 @@ export const hasReadyId = (state: SimulationState, id: string) =>
 // The requirements of the order are finished at this tick: one id of each of its groups.
 export const areRequirementsReady = ({ plan }: Pick<OrderState, 'plan'>, state: SimulationState) =>
   isRequirementMet(plan.requires, (id) => hasReadyId(state, id));
+
+// A molten form pinned on a Molten Core (Mazar 2026-11-21) is clicked once that one is finished; any other order is
+// free of it.
+export const isPinnedSiteReady = ({ plan, entity }: Pick<OrderState, 'plan' | 'entity'>, state: SimulationState) => {
+  if (entity.category !== 'molten' || plan.producerUid === undefined) return true;
+  const site = state.instanceByUid.get(plan.producerUid);
+  return site !== undefined && isReady(site, state.tick);
+};
 
 // Built instance with one of the ids that can take the order.
 export const isReadyProducer = (instance: InstanceState, order: OrderState, tick: number) =>

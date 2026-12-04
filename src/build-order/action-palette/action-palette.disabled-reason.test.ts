@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { known, unknown } from '../engine/engine.fixtures.ts';
+import { simulateBuild } from '../engine/engine.ts';
 import { toBuild, toRealContext } from '../engine/engine.wiki-fixtures.ts';
 import { toTileDisabledReason } from './action-palette.helpers.ts';
 import type { Build, BuildEntity } from '../build-order.types.ts';
@@ -144,6 +146,53 @@ describe('toTileDisabledReason: Altar heroes', () => {
     const build = legion(['the-legion/hero/inquisitress', 'the-legion/hero/galavax']);
 
     expect(reasonOf(build, 'the-legion/hero/kraegar')).toBe('No hero slot left: 3 heroes at most.');
+  });
+});
+
+describe('toTileDisabledReason: turrets (Mazar 2026-11-21)', () => {
+  const TANK: [string, number] = ['the-legion/building/terror-tank', 150];
+  const DREADNOUGHT: [string, number] = ['the-legion/building/dreadnought', 150];
+  const FLAME = 'the-legion/upgrade/flame-turret';
+  const withTurrets = (tanks: number, turrets: number, units: [string, number][] = []) =>
+    toBuild('the-legion', null, [
+      ['the-legion/building/barracks', 0],
+      ['the-legion/building/citadel', 40],
+      ['the-legion/building/terror-tower', 90],
+      ...Array.from({ length: tanks }, () => TANK),
+      ...units,
+      ...Array.from({ length: turrets }, (): [string, number] => [FLAME, 200]),
+    ]);
+  // Read from the lanes of the simulated build, with a full bank: every turret starts.
+  const turretReasonOf = (build: Build, entityId: string) => {
+    const context = toRealContext(build);
+    const lanes = simulateBuild(build, {
+      ...context,
+      values: { ...context.values, startingHexite: known(5000), startingFlux: known(5000), startingSupply: unknown() },
+    }).lanes;
+    const entity = context.catalog.get(entityId);
+    if (!entity) throw new Error(`Unknown entity ${entityId}`);
+    return toTileDisabledReason(entity, build, { catalog: context.catalog, rules: context.rules, lanes });
+  };
+
+  it('should stay available while a place is left on a Terror Tank of the build', () => {
+    expect(turretReasonOf(withTurrets(1, 3), FLAME)).toBeNull();
+    expect(turretReasonOf(withTurrets(2, 7), 'the-legion/upgrade/gatling-gun')).toBeNull();
+  });
+
+  it('should be disabled once every place is taken, whatever the turret', () => {
+    expect(turretReasonOf(withTurrets(1, 4), 'the-legion/upgrade/gatling-gun')).toBe('Turret limit reached: 1 Terror Tank × 4 turrets.');
+    expect(turretReasonOf(withTurrets(2, 8), FLAME)).toBe('Turret limit reached: 2 Terror Tank × 4 turrets.');
+  });
+
+  it('should stay available while one Terror Tank has a place, though more turrets than places are pinned on the other', () => {
+    const build = withTurrets(2, 0);
+    const pinned = Array.from({ length: 5 }, (_, index) => ({ uid: `p${index}`, entityId: FLAME, at: 200, producerUid: 'b4' }));
+
+    expect(turretReasonOf({ ...build, timed: [...build.timed, ...pinned] }, FLAME)).toBeNull();
+  });
+
+  it('should keep the turrets of the Dreadnought apart', () => {
+    expect(turretReasonOf(withTurrets(1, 4, [DREADNOUGHT]), 'the-legion/upgrade/bomb-bay')).toBeNull();
   });
 });
 

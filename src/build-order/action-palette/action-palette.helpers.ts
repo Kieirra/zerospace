@@ -1,8 +1,10 @@
 import { byOrderThenName } from '../../wiki/wiki.helpers.ts';
 import {
   formatSupply,
+  isArmyStep,
   isMiscCategory,
   isOncePerBuild,
+  isTurretUnitFull,
   joinNames,
   toCapableProducerUids,
   toCostParts,
@@ -13,6 +15,7 @@ import { BUILD_FULL_TEXT } from '../build-editor/build-editor.constants.ts';
 import { isEmptyBuild, isFullBuild, toAllSteps, toOnceRuleReason } from '../build-editor/build-editor.helpers.ts';
 import { toMergeRecipeLine } from '../catalog/catalog.merges.ts';
 import { toRequiredSteps } from '../catalog/catalog.requires.ts';
+import { toUpgradedUnitId } from '../catalog/catalog.unit-upgrades.ts';
 import { toMissingOneOf, toMissingRequires } from '../engine/engine.analysis.ts';
 import { missingRequirement } from '../engine/engine.diagnostics.ts';
 import { toUnobtainableInputs } from '../engine/engine.merges.ts';
@@ -22,6 +25,7 @@ import { MAX_STEPS } from '../link/link.constants.ts';
 import { toMiscLabelParts, toMiscOrder, toTopBarTiles } from './action-palette.misc.ts';
 import type { Build, BuildCatalog, BuildEntity, EntityCategory } from '../build-order.types.ts';
 import type { RequiresContext } from '../catalog/catalog.requires.ts';
+import type { Lane } from '../engine/engine.types.ts';
 import type { GameRules } from '../rules/rules.data.ts';
 
 export type PaletteTabId = 'buildings' | 'units' | 'research' | 'mercenary' | 'misc';
@@ -51,6 +55,8 @@ export interface PaletteContext {
   catalog: BuildCatalog;
   rules: GameRules;
   startingBuildingId?: string;
+  // Lanes of the simulated build: the turret places taken on each unit (Mazar 2026-11-21).
+  lanes?: Lane[];
   // Research locations and supply, for the steps of Add requirements (US-010).
   values?: RequiresContext['values'];
   isSupplyChecked?: boolean;
@@ -78,7 +84,11 @@ export const toPaletteTabs = (
       label: 'Units',
       tiles: [...toUnitOrder(toTiles(['harvester', 'unit']), context.startingBuildingId), ...toMergeTiles(toTiles(['merge']), context.catalog), ...heroes],
     },
-    { id: 'research', label: 'Research', tiles: toResearchOrder(toTiles(['research', 'transformation']), context.catalog) },
+    {
+      id: 'research',
+      label: 'Research',
+      tiles: toResearchOrder(toTiles(['research', 'transformation', 'turret', 'molten']), context.catalog).map(withMoltenEnergy),
+    },
     // Same label for every mercenary side (Kieirra 2026-11-19): the tiles are those of the chosen one.
     { id: 'mercenary', label: 'Merc', tiles: toTiles(['mercenary-building', 'mercenary-unit']) },
     {
@@ -104,7 +114,7 @@ export const toResearchOrder = (tiles: PaletteTileData[], catalog: BuildCatalog)
 export const toTileDisabledReason = (
   entity: BuildEntity,
   build: Build,
-  context: Pick<PaletteContext, 'catalog' | 'rules' | 'values' | 'isSupplyChecked'>,
+  context: Pick<PaletteContext, 'catalog' | 'rules' | 'values' | 'isSupplyChecked' | 'lanes'>,
   isAutoRequires = false,
 ) => {
   const { catalog, rules } = context;
@@ -116,11 +126,12 @@ export const toTileDisabledReason = (
     return toAllSteps(build).length + steps.length > MAX_STEPS ? BUILD_FULL_TEXT : toOnceRuleReason(entity, others, build, rules);
   }
   const isQueued = toStepKind(entity) === 'queued';
-  // A merge has no producer: the producers of its tier 1 units (US-009).
-  const producerIds =
-    entity.category === 'merge' ? toUnobtainableInputs(entity, available, catalog).flatMap(({ producedBy }) => producedBy) : entity.producedBy;
-  if (isQueued && entity.category !== 'merge' && producerIds.length === 0) return 'Producer unknown in the game data.';
-  if (isQueued && producerIds.length > 0 && (entity.category === 'merge' || toCapableProducerUids(entity, build, catalog).length === 0)) {
+  // A merge or a molten form has no producer: the producers of the tier 1 units of what it takes (US-009).
+  const producerIds = isArmyStep(entity)
+    ? toUnobtainableInputs(toTakenUnit(entity), available, catalog).flatMap(({ producedBy }) => producedBy)
+    : entity.producedBy;
+  if (isQueued && !isArmyStep(entity) && producerIds.length === 0) return 'Producer unknown in the game data.';
+  if (isQueued && producerIds.length > 0 && (isArmyStep(entity) || toCapableProducerUids(entity, build, catalog).length === 0)) {
     return `Build a ${joinNames(toNames([...new Set(producerIds)], catalog), 'or')} first.`;
   }
   const isAvailable = (id: string) => available.has(id);
@@ -128,8 +139,25 @@ export const toTileDisabledReason = (
   if (missingOneOf) return `Build a ${joinNames(toNames(missingOneOf, catalog), 'or')} first.`;
   const missing = toMissingRequires(entity.requires, rules.requiresMode[entity.kind].value, isAvailable);
   if (missing) return missingRequirement(toNames(missing.ids, catalog), missing.conjunction).message;
-  return toOnceRuleReason(entity, others, build, rules);
+  return toTurretLimitReason(entity, catalog, context.lanes) ?? toOnceRuleReason(entity, others, build, rules);
 };
+
+// Every place of the units of the simulated build is taken (Mazar 2026-11-21), as their lanes tell it: one more turret
+// would never start. 'Turret limit reached: 1 Dreadnought × 2 turrets.'
+const toTurretLimitReason = (entity: BuildEntity, catalog: BuildCatalog, lanes: Lane[] = []) => {
+  if (entity.category !== 'turret') return null;
+  const places = lanes.flatMap(({ entityId, turrets }) => (turrets && entity.appliesTo.includes(entityId) ? [turrets] : []));
+  if (places.length === 0 || !places.every(isTurretUnitFull)) return null;
+  const name = catalog.get(toUpgradedUnitId(entity))?.name ?? '';
+  return `Turret limit reached: ${places.length} ${name} × ${places[0].max} turrets.`;
+};
+
+// A molten form shows the Molten Core energy it spends (Mazar 2026-11-21).
+const withMoltenEnergy = (tile: PaletteTileData): PaletteTileData =>
+  tile.entity.moltenEnergy === undefined ? tile : { ...tile, lines: [`${tile.entity.moltenEnergy} Energy`] };
+
+// A molten form takes one unit of its target; a merge, its recipe.
+const toTakenUnit = (entity: BuildEntity) => (entity.category === 'molten' ? { id: toUpgradedUnitId(entity) } : entity);
 
 // Case and accent insensitive search on the display name, every tab; empty tabs dropped.
 export const filterTiles = (tabs: PaletteTab[], query: string) => {

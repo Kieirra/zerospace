@@ -1,5 +1,5 @@
 import type { Build, BuildCatalog } from '../build-order.types.ts';
-import type { SimulationResult } from '../engine/engine.types.ts';
+import type { EnergyGauge, SimulationResult, TurretPlaces } from '../engine/engine.types.ts';
 
 export interface TimelineViewProps {
   result: SimulationResult;
@@ -44,6 +44,20 @@ export interface TimelineItem {
   // The step is a ★ target (US-010, lot 8): a small star on its mark.
   isTarget?: true;
   row: number;
+  // Xol (Mazar 2026-11-21): 'form' for a molten form, drawn as its unit in lava; 'unit' for a unit made molten later,
+  // outlined in lava. Absent otherwise.
+  molten?: 'form' | 'unit' | 'site';
+  // Molten form: the item of the unit it made molten (`${stepUid}#${occurrence}`), for the link drawn between them.
+  moltenOf?: string;
+  // Molten order (Mazar 2026-11-21): 1, 2, 3… by start, every unit together. A form has its number; a unit, the numbers
+  // of the forms done on it (2 for a pack of 2 Rollers).
+  moltenNumbers?: number[];
+  // Legion (Mazar 2026-12-02): 'machine' for a Terror Tank or a Dreadnought, a unit built like a building; 'turret' for
+  // one of its turrets. Absent otherwise.
+  legion?: 'machine' | 'turret';
+  // Molten form started on a Molten Core lane, kept on its first row (Mazar 2026-11-21): pixels it is pushed right so it
+  // never covers the form or the mark before it.
+  shiftPx?: number;
 }
 
 export interface DisplayLane {
@@ -56,9 +70,13 @@ export interface DisplayLane {
   items: TimelineItem[];
   // Mercenary building only: each time one of its slots can be spent.
   slotMarks: SlotMark[];
+  // Molten Core only: its energy reserve (Mazar 2026-11-21).
+  energy?: EnergyGauge;
 }
 
 export interface SlotMark {
+  // Production charge of a Xol producer (Mazar 2026-11-21), else a mercenary slot.
+  isProductionCharge?: true;
   t: number;
   // Slots ready right after this mark, out of `max`.
   count: number;
@@ -68,14 +86,21 @@ export interface SlotMark {
 export type LegendKind =
   | 'building'
   | 'research-building'
+  | 'molten-core'
   | 'unit'
   | 'research'
   | 'mercenary'
   | 'mercenary-slot'
+  | 'production-charge'
   | 'clicked-early'
   | 'idle'
   | 'hero'
-  | 'misc';
+  | 'misc'
+  | 'molten'
+  | 'molten-order'
+  | 'molten-energy'
+  | 'war-machine'
+  | 'turret';
 
 export interface TimeScale {
   totalSeconds: number;
@@ -109,6 +134,12 @@ export interface FullLane extends DisplayLane {
   idle: IdleSpan[];
   // 'queued 0:14' or 'stacks ?/4'.
   rightLabel: LaneNote | null;
+  // Terror Tank or Dreadnought (Mazar 2026-12-02): its places, and its entity for the turrets it takes.
+  turrets?: LaneTurrets;
+}
+
+export interface LaneTurrets extends TurretPlaces {
+  unitId: string;
 }
 
 export interface CurvePoint {

@@ -101,6 +101,15 @@ describe('Link v3: format', () => {
     expect(decodeBuildCode(code, SIDES)).toEqual({ status: 'ok', link });
   });
 
+  it('should write a Replicate copy of a molten unit as a fourth value 2, and read it back (Mazar 2026-12-02)', () => {
+    const link = { ...EXAMPLE_LINK, queued: [{ ref: 'u.sentinel', producerIndex: -2, at: 120, copyMolten: true as const }] };
+    const code = encodeBuildLink(link);
+
+    expect(JSON.parse(atob(code.slice(2).replace(/-/g, '+').replace(/_/g, '/')))[7]).toEqual([['u.sentinel', -2, 120, 2]]);
+    expect(decodeBuildCode(code, SIDES)).toEqual({ status: 'ok', link });
+    expect(decodeBuildCode(withTuple({ 7: [['u.sentinel', -2, 120, 3]] }), SIDES).status).toBe('invalid');
+  });
+
   it('should keep a link without loop byte for byte, and decode an existing one the same (CA5)', () => {
     const decoded = decodeBuildCode(`3.${toBase64Url(EXAMPLE_JSON)}`, SIDES);
 
@@ -144,9 +153,12 @@ describe('Link v3: invalid codes', () => {
     ['a queued step without ref', { 7: [[]] }],
     ['a queued producer as text', { 7: [['u.sentinel', '1']] }],
     ['a queued time as null', { 7: [['u.sentinel', null, null]] }],
-    ['a loop other than 1', { 7: [['u.sentinel', null, null, 2]] }],
+    ['a loop other than 1', { 7: [['u.sentinel', null, null, 3]] }],
+    ['a molten copy that is no Replicate copy', { 7: [['u.sentinel', null, null, 2]] }],
     ['a loop as true', { 7: [['u.sentinel', null, 30, true]] }],
-    ['a queued step with 5 values', { 7: [['u.sentinel', null, 30, 1, 1]] }],
+    ['a queued step with 5 values and a loop', { 7: [['u.sentinel', null, 30, 1, 1]] }],
+    ['a linked unit that is no whole number', { 7: [['u.sentinel', null, 30, 0, 1.5]] }],
+    ['a queued step with 6 values', { 7: [['u.sentinel', null, 30, 0, 1, 1]] }],
     ['201 steps', { 6: [], 7: Array.from({ length: 201 }, () => ['u.sentinel']) }],
     ['201 steps over both lists', { 6: Array.from({ length: 101 }, () => ['b.barracks', 0]), 7: Array.from({ length: 100 }, () => ['u.sentinel']) }],
   ])('should be invalid with %s', (_, changes) => {

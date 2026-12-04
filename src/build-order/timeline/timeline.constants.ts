@@ -1,3 +1,6 @@
+import type { EntityCategory } from '../build-order.types.ts';
+import type { LegendKind, TimelineItemShape } from './timeline.types.ts';
+
 export const MIN_TIMELINE_SECONDS = 60;
 // Ruler (Kieirra 2026-11-19): 'm:ss' every 30 s, every minute when 30 s is narrower than AXIS_LABEL_MIN_PX; a small
 // tick every 10 s, every 30 s when 10 s is narrower than AXIS_TICK_MIN_PX.
@@ -48,3 +51,43 @@ export const SETUP_HERO_KEY = 'setup-hero';
 
 // Arrow keys move the time cursor by this step.
 export const CURSOR_KEY_STEP_SECONDS = 5;
+
+// A molten form on the lane of its Molten Core: its unit icon and its number only (Mazar 2026-11-21), forms of the same
+// second side by side.
+export const MOLTEN_CHIP_PX = 40;
+export const MOLTEN_CHIP_GAP_PX = 2;
+
+// Shape of the mark of each kind of step on the timeline.
+export const SHAPES: Record<EntityCategory, Exclude<TimelineItemShape, 'setup-hero'>> = {
+  building: 'building',
+  'mercenary-building': 'building',
+  unit: 'unit',
+  harvester: 'unit',
+  research: 'research',
+  transformation: 'research',
+  'mercenary-unit': 'mercenary',
+  hero: 'hero',
+  talent: 'misc',
+  event: 'misc',
+  merge: 'unit',
+  replicate: 'unit',
+  turret: 'research',
+  molten: 'unit',
+};
+
+// Legend order (Hero always last).
+export const LEGEND_ORDER: LegendKind[] = [
+  'building',
+  'research-building',
+  'molten-core',
+  'war-machine',
+  'unit',
+  'research',
+  'turret',
+  'mercenary',
+  'misc',
+  'molten',
+  'molten-order',
+  'clicked-early',
+  'hero',
+];

@@ -13,11 +13,13 @@ interface LaneRowProps {
   scale: TimeScale;
   // Right column fixed while scrolling; null keeps the column empty.
   rightLabel?: LaneNote | null;
+  // Drawn in the right column in place of the text of `rightLabel` (the turret button, Mazar 2026-12-02).
+  rightContent?: ReactNode;
   children: ReactNode;
 }
 
 // Label column (fixed while scrolling) + track with a line under each axis label, + the right label column when given.
-export const LaneRow = ({ laneId, label, summary, height, scale, rightLabel, children }: LaneRowProps) => {
+export const LaneRow = ({ laneId, label, summary, height, scale, rightLabel, rightContent, children }: LaneRowProps) => {
   return (
     <div data-lane-id={laneId} className="flex border-t border-white/[0.03]">
       <div
@@ -47,7 +49,7 @@ export const LaneRow = ({ laneId, label, summary, height, scale, rightLabel, chi
             color: rightLabel ? NOTE_COLORS[rightLabel.tone] : undefined,
           }}
         >
-          {rightLabel?.text}
+          {rightContent ?? rightLabel?.text}
         </div>
       )}
     </div>

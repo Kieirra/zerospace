@@ -5,6 +5,10 @@ import { createContext, useContext } from 'react';
 export type DragSource =
   | { kind: 'step'; uid: string; laneId: string | null }
   | { kind: 'click'; uid: string }
+  // Chip of a molten form on the lane of its Molten Core (Mazar 2026-11-21): sideways it moves its time from where it
+  // starts, « As soon as possible » at the earliest; never pinned on another lane, the Molten button picks the Molten Core
+  // (Mazar 2026-12-02).
+  | { kind: 'molten'; uid: string }
   | { kind: 'entity'; entityId: string };
 
 // Where a drag ends: the time under the pointer, the whole seconds moved since the press, the lane under the pointer.
@@ -64,6 +68,18 @@ export interface TimelineEditing {
   // ★ targets of the build and the Prioritize ★ / Unprioritize ★ entry of the menu (US-010, lot 8).
   targetUids: ReadonlySet<string>;
   onSetTarget: (stepUids: string[], isTarget: boolean) => void;
+  // Molten button at the end of the legend row (Mazar 2026-12-02); absent, no button.
+  moltenLink?: MoltenLinkControl;
+  // Turret button of a Terror Tank or a Dreadnought (Mazar 2026-12-02): the turret goes on that unit, as soon as
+  // possible. Absent: the places are only read.
+  onAddTurret?: (laneId: string, turretId: string) => void;
+}
+
+export interface MoltenLinkControl {
+  isActive: boolean;
+  // No Molten Core in the build.
+  isDisabled: boolean;
+  onToggle: () => void;
 }
 
 export const TimelineEditingContext = createContext<TimelineEditing | null>(null);

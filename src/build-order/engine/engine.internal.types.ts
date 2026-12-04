@@ -22,6 +22,10 @@ export interface PlannedStep {
   producerUid?: string;
   // Unit made again on its building until every step outside the loops is done (D6).
   repeat: boolean;
+  // Molten form linked to a unit step (Mazar 2026-12-02): it marks a unit of that step only.
+  unitUid?: string;
+  // Replicate copy of a molten unit (Mazar 2026-12-02).
+  copyMolten?: true;
   rank: StartRank;
   // Index in `timed` or in `queued`: breaks the ties of the start priority.
   tie: number;
@@ -60,6 +64,18 @@ export interface InstanceState {
   productionOrder: OrderState | null;
   researchOrder: OrderState | null;
   hasTransformation: boolean;
+  // Turrets started on it, and how many its unit takes (Terror Tank, Dreadnought); 0 for any other building.
+  turretCount: number;
+  maxTurrets: number;
+  // Building with an energy reserve (Molten Core): its starting energy when its construction ends, less what was spent
+  // since, plus its recharge (`energyRegen` a second, Mazar 2026-12-02), up to `energyMax`.
+  energy?: number;
+  energyMax?: number;
+  energyRegen?: number;
+  // Next gain of energy while below its max.
+  energyNextTick?: number;
+  // Each spend and each gain of that energy: its tick and the energy after it.
+  energyPoints?: { tick: number; left: number }[];
   mine?: HexiteMine;
   stacks?: StackState;
 }
@@ -101,10 +117,17 @@ export interface OrderState {
   waitReason?: WaitReason;
   // Tick since which it waits for `lastWait`: those ticks are not in `waits` yet.
   waitSince?: number;
-  // Merge: the units it took at its start (US-009).
+  // Merge: the units it took at its start (US-009). Molten form: the unit it marked.
   inputs?: ArmyUnit[];
-  // Merge or Replicate copy, once started: the lane it shows on, it has no producer.
+  // Merge, molten form or Replicate copy, once started: the lane it shows on, it has no producer.
   laneId?: string;
+  // Molten form, once started: the lane of the Molten Core it was done in (Mazar 2026-11-21).
+  siteLaneId?: string;
+  // Replicate copy, once started: its top bar energy, doubled on a molten unit.
+  energy?: number;
+  // Replicate copy: whether its unit was molten when the copy started, the form it is paid for and comes out as, even
+  // if the unit turns molten during the copy (Mazar 2026-12-02).
+  copiedMoltenBy?: ArmyUnit['moltenBy'];
   // Optimizer chain only (US-010): the order of the previous gene; not released before that one starts.
   after?: OrderState;
 }
@@ -118,6 +141,12 @@ export interface ArmyUnit {
   stepUid: string;
   occurrence: number;
   takenBy?: { stepUid: string; occurrence: number };
+  // Molten form that marked it, or that marked the unit it is a copy of (Mazar 2026-11-21): never merged any more; a
+  // copy of it costs twice the energy and is molten too.
+  moltenBy?: { stepUid: string; occurrence: number };
+  // End of the molten form that marked it (Mazar 2026-12-02, 3 s in the Molten Core): molten from then on; absent for a
+  // copy, molten when ready.
+  moltenAtTick?: number;
 }
 
 // A talent or an event of the build (US-008), applied once at `atTick` or later.
@@ -144,7 +173,7 @@ export interface Modifiers {
 
 // Start check of an order; `reason` undefined: the order can start.
 export interface StartCheck {
-  reason?: 'requirement' | 'producer-busy' | 'supply' | 'stack' | 'units' | Resource;
+  reason?: 'requirement' | 'producer-busy' | 'supply' | 'stack' | 'units' | 'energy' | Resource;
   // Research or transformation: the instance whose research thread takes it.
   instance?: InstanceState;
 }
@@ -185,4 +214,7 @@ export interface SimulationState {
   modifiers: Modifiers;
   // Every unit made so far by entity id, by ready tick then lane order (US-009).
   army: Map<string, ArmyUnit[]>;
+  // Molten forms linked to a unit step by the Molten button (Mazar 2026-12-02): until they start, the units of that step
+  // are the last an Auto form or a merge takes.
+  linkedMoltenOrders: OrderState[];
 }

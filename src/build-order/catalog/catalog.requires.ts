@@ -1,5 +1,6 @@
 import { toStepKind } from '../build-order.helpers.ts';
 import { REPLICATE_UID } from '../build-order.types.ts';
+import { toUpgradedUnitId } from './catalog.unit-upgrades.ts';
 import { toRequirementGroups } from '../engine/engine.analysis.ts';
 import { toHarvestersPerNode } from '../engine/engine.economy.ts';
 import { toBuildScope } from '../engine/engine.placement.ts';
@@ -27,7 +28,8 @@ export const toRequiredSteps = (entity: BuildEntity, build: Build, context: Requ
 // building (one of them is enough), a building of the tier of a recruit or a research location missing: the cheapest one
 // (Hexite + Flux), the first on a tie;
 // a building made by a transformation comes with it. A merge takes the free units of `freeUnits` first, then the steps
-// that make the others, a merge itself when its input is one (Paradox: Defiant, Synapse, Echo and their units).
+// that make the others, a merge itself when its input is one (Paradox: Defiant, Synapse, Echo and their units). A molten
+// form takes one unit the same way, at its Molten Core (Mazar 2026-11-21).
 export const toRequiredChain = (
   entity: BuildEntity,
   available: ReadonlySet<string>,
@@ -46,7 +48,7 @@ export const toRequiredChain = (
     const isMet =
       groups !== null &&
       groups.every((ids) => ids.some((id) => have.has(id)) || toByCost(ids, context).some(tryAdd)) &&
-      (target.mergedFrom ?? []).every(takeInputs);
+      toTakenInputs(target).every(takeInputs);
     visiting.delete(target.id);
     return isMet;
   };
@@ -143,7 +145,7 @@ export const toTechDepth = (entity: BuildEntity, context: RequiresContext & Pick
 // Each group needs one of its ids. null: a unit no building is known to make.
 const toNeededGroups = (entity: BuildEntity, context: RequiresContext): string[][] | null => {
   const groups: string[][] = [];
-  if (toStepKind(entity) === 'queued' && entity.category !== 'merge') {
+  if (toStepKind(entity) === 'queued' && entity.category !== 'merge' && entity.category !== 'molten') {
     if (entity.producedBy.length === 0) return null;
     groups.push(entity.producedBy);
   }
@@ -180,7 +182,7 @@ const toFreeUnits = (build: Pick<Build, 'queued'>, catalog: BuildCatalog) => {
   for (const { entityId, producerUid } of build.queued) {
     const entity = catalog.get(entityId);
     if (!entity) continue;
-    for (const input of entity.mergedFrom ?? []) change(input.entityId, -input.count);
+    for (const input of toTakenInputs(entity)) change(input.entityId, -input.count);
     change(entityId, producerUid === REPLICATE_UID ? 1 : entity.count);
   }
   return units;
@@ -194,8 +196,12 @@ const toSupplyBuilding = (factionId: string, catalog: BuildCatalog) =>
     .filter((entity) => (entity.supplyProvided ?? 0) > 0)
     .sort((a, b) => toCost(a) - toCost(b))[0];
 
-// A merge keeps the supply of its inputs.
-const toSupplyUse = (entity: BuildEntity) => (entity.category === 'merge' ? 0 : entity.supply);
+// Units a step takes: the recipe of a merge, the one unit of a molten form (Mazar 2026-11-21).
+const toTakenInputs = (entity: BuildEntity) =>
+  entity.category === 'molten' ? [{ entityId: toUpgradedUnitId(entity), count: 1 }] : (entity.mergedFrom ?? []);
+
+// A merge or a molten form keeps the supply of what it takes.
+const toSupplyUse = (entity: BuildEntity) => (entity.category === 'merge' || entity.category === 'molten' ? 0 : entity.supply);
 
 const toProvidedSupply = (entity: BuildEntity) => entity.supplyProvided ?? 0;
 

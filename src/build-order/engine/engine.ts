@@ -15,6 +15,7 @@ import { collectIncome, isSupplyChecked, toTicks } from './engine.economy.ts';
 import { applyDueEffects, hasPendingEffects } from './engine.effects.ts';
 import { getHeroDiagnostics, getSetupHeroTick, resolveHeroSlots, spawnSetupHero } from './engine.heroes.ts';
 import { rechargeStacks } from './engine.mercenaries.ts';
+import { rechargeEnergy } from './engine.molten-energy.ts';
 import { areAllOrdersDone } from './engine.order-lists.ts';
 import { finishOrders, flushWaits, recordWaits, releaseAndStartOrders } from './engine.orders.ts';
 import { toEnergySpent } from './engine.replicate.ts';
@@ -81,6 +82,7 @@ export const runTick = (state: SimulationState, context: SimulationContext) => {
   finishOrders(state);
   spawnSetupHero(state);
   rechargeStacks(state);
+  rechargeEnergy(state);
   applyDueEffects(state, context);
   releaseAndStartOrders(state, context);
 };

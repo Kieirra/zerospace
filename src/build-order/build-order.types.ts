@@ -18,7 +18,13 @@ export type EntityCategory =
   // Xol unit obtained by merging others (data `mergedFrom`, US-009).
   | 'merge'
   // A Replicate copy of a Xol unit (US-009): only the engine makes such an entity, from its target.
-  | 'replicate';
+  | 'replicate'
+  // Turret installed on a Terror Tank or a Dreadnought of the Legion (data `turrets` of the unit): its lane is the one of
+  // the unit, which is a building in the tool.
+  | 'turret'
+  // Molten form of one Xol unit, done at a Molten Core: no resource, it spends the energy of that Molten Core and marks the
+  // unit.
+  | 'molten';
 
 export interface Side {
   id: string;
@@ -100,6 +106,15 @@ export interface BuildEntity {
   replicateEnergy?: number;
   // Units owned at a time in game (PlayerOwnerLimit); warning only, the tool never loses units.
   ownerLimit?: number;
+  // Building of a unit with turrets (Terror Tank, Dreadnought): turrets one such unit takes (data `maxTurrets`).
+  maxTurrets?: number;
+  // Molten form: the Molten Core energy it spends (`MOLTEN_ENERGY_COSTS`).
+  moltenEnergy?: number;
+  // Building with an energy reserve (Molten Core): its maximum (data `energy`), what it has when its construction ends
+  // (data `startingEnergy`) and what it gets back a second (data `energyRegen`).
+  energyMax?: number;
+  energyStart?: number;
+  energyRegen?: number;
 }
 
 export interface EffectTarget {
@@ -185,6 +200,12 @@ export interface QueuedStep extends Prioritized {
   at?: number;
   // Unit made again on its building until the end of the last step outside the loops (D6).
   repeat?: true;
+  // Molten form linked to one unit step with the Molten button (Mazar 2026-12-02): it takes a unit of that step, never
+  // another; absent = the oldest free unit of its type.
+  unitUid?: string;
+  // Replicate copy of a molten unit, chosen in its panel (Mazar 2026-12-02): it waits for a molten unit of its target
+  // and pays twice the energy; absent = a unit not molten first, the cheaper.
+  copyMolten?: true;
 }
 
 export interface Build {
@@ -217,6 +238,10 @@ export interface BuildLinkQueued extends Prioritized {
   producerIndex: number | null;
   at: number | null;
   repeat?: true;
+  // Molten form linked to a unit (Mazar 2026-12-02): the index of that unit in the encoded `queued`.
+  unitIndex?: number;
+  // Replicate copy of a molten unit (Mazar 2026-12-02).
+  copyMolten?: true;
 }
 
 export interface BuildLink {

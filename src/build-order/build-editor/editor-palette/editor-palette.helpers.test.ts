@@ -1,9 +1,85 @@
 import { describe, expect, it } from 'vitest';
-import { toBuild, toRealContext } from '../../engine/engine.wiki-fixtures.ts';
+import { known, unknown } from '../../engine/engine.fixtures.ts';
+import { createSimulationContext, simulateBuild } from '../../engine/engine.ts';
+import { getCatalog, toBuild, toRealContext } from '../../engine/engine.wiki-fixtures.ts';
 import { toTargetUids } from '../build-editor.targets.ts';
 import { INITIAL_EDITOR_STATE, editorReducer } from '../build-editor.reducer.ts';
-import { toAddAction } from './editor-palette.helpers.ts';
+import { toAddAction, toTurretAddition } from './editor-palette.helpers.ts';
 import type { Build } from '../../build-order.types.ts';
+
+// A turret added by a click (Mazar 2026-11-21). Barracks b1, Citadel b2, Terror Tower b3, Terror Tanks from b4; a full
+// bank: a turret takes 20 s.
+const FLAME = 'the-legion/upgrade/flame-turret';
+
+const toLegionBuild = (tanks: number, turrets: [number, string?][] = []): Build => {
+  const base = toBuild('the-legion', null, [
+    ['the-legion/building/barracks', 0],
+    ['the-legion/building/citadel', 40],
+    ['the-legion/building/terror-tower', 90],
+    ...Array.from({ length: tanks }, (): [string, number] => ['the-legion/building/terror-tank', 150]),
+  ]);
+  const added = turrets.map(([at, producerUid], index) => ({ uid: `b${base.timed.length + index + 1}`, entityId: FLAME, at, ...(producerUid && { producerUid }) }));
+  return { ...base, timed: [...base.timed, ...added] };
+};
+
+const additionOf = (build: Build, selectedStepUid: string | null = null) => {
+  const context = createSimulationContext(build, getCatalog('the-legion'), null);
+  const result = simulateBuild(build, {
+    ...context,
+    values: { ...context.values, startingHexite: known(5000), startingFlux: known(5000), startingSupply: unknown() },
+  });
+  const turret = context.catalog.get(FLAME);
+  if (!turret) throw new Error('No Flame Turret');
+  const readyAt = (uid: string) => result.lanes.find(({ id }) => id === `lane:${uid}`)?.readyAt ?? 0;
+  return { addition: toTurretAddition(turret, build, context.catalog, result, selectedStepUid), readyAt };
+};
+
+describe('toTurretAddition', () => {
+  it('should click the first turret when its Terror Tank is ready, in Auto', () => {
+    const { addition, readyAt } = additionOf(toLegionBuild(1));
+
+    expect(addition).toEqual({ at: readyAt('b4') });
+  });
+
+  it('should click the next one when the Terror Tank is ready too: its turrets are installed in parallel', () => {
+    const { addition, readyAt } = additionOf(toLegionBuild(1, [[150]]));
+
+    expect(addition).toEqual({ at: readyAt('b4') });
+  });
+
+  it('should pin the turret on the selected Terror Tank when it has a place left', () => {
+    const { addition, readyAt } = additionOf(toLegionBuild(2, [[150, 'b5']]), 'b5');
+
+    expect(addition).toEqual({ at: readyAt('b5'), producerUid: 'b5' });
+  });
+
+  it('should go to Auto when the selected Terror Tank is full, on the first one with a place left', () => {
+    const { addition, readyAt } = additionOf(toLegionBuild(2, [[150, 'b5'], [150, 'b5'], [150, 'b5'], [150, 'b5']]), 'b5');
+
+    expect(addition).toEqual({ at: readyAt('b4') });
+  });
+
+  it('should fall back to the latest click of the build without any place left', () => {
+    const { addition } = additionOf(toLegionBuild(1, [[150], [150], [150], [300]]));
+
+    expect(addition).toEqual({ at: 300 });
+  });
+
+  it('should put a Dreadnought turret on the Dreadnought, never on a Terror Tank', () => {
+    const base = toLegionBuild(1);
+    const build = { ...base, timed: [...base.timed, { uid: 'b5', entityId: 'the-legion/building/dreadnought', at: 150 }] };
+    const context = createSimulationContext(build, getCatalog('the-legion'), null);
+    const result = simulateBuild(build, {
+      ...context,
+      values: { ...context.values, startingHexite: known(5000), startingFlux: known(5000), startingSupply: unknown() },
+    });
+    const bombBay = context.catalog.get('the-legion/upgrade/bomb-bay');
+    if (!bombBay) throw new Error('No Bomb Bay');
+    const dreadnoughtReady = result.lanes.find(({ id }) => id === 'lane:b5')?.readyAt ?? 0;
+
+    expect(toTurretAddition(bombBay, build, context.catalog, result, 'b4')).toEqual({ at: Math.ceil(dreadnoughtReady) });
+  });
+});
 
 const EXALTED = 'the-legion/unit/exalted';
 const BARRACKS = 'the-legion/building/barracks';

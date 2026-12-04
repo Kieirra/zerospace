@@ -8,8 +8,13 @@ interface MenuDismiss {
   onDismiss: () => void;
 }
 
-// Escape, a press outside the menu or any scroll closes it.
-export const useMenuDismiss = (menuRef: RefObject<HTMLElement | null>, { onEscape, onDismiss }: MenuDismiss) => {
+// Escape, a press outside the menu or any scroll closes it. A press on `ownerRef` (the button that opens a menu drawn
+// elsewhere) is not outside.
+export const useMenuDismiss = (
+  menuRef: RefObject<HTMLElement | null>,
+  { onEscape, onDismiss }: MenuDismiss,
+  ownerRef?: RefObject<HTMLElement | null>,
+) => {
   const escape = useEffectEvent(onEscape);
   const dismiss = useEffectEvent(onDismiss);
   useScrollListener(true, onDismiss);
@@ -21,7 +26,9 @@ export const useMenuDismiss = (menuRef: RefObject<HTMLElement | null>, { onEscap
       escape();
     };
     const handlePointerDown = (event: PointerEvent) => {
-      if (!(event.target instanceof Node) || !menuRef.current?.contains(event.target)) dismiss();
+      const { target } = event;
+      const isInside = target instanceof Node && [menuRef, ownerRef].some((ref) => ref?.current?.contains(target));
+      if (!isInside) dismiss();
     };
     // Capture: before the step panel and the editor shortcuts, this Escape only closes the menu.
     window.addEventListener('keydown', handleKeyDown, { capture: true });
@@ -30,5 +37,5 @@ export const useMenuDismiss = (menuRef: RefObject<HTMLElement | null>, { onEscap
       window.removeEventListener('keydown', handleKeyDown, { capture: true });
       window.removeEventListener('pointerdown', handlePointerDown, { capture: true });
     };
-  }, [menuRef]);
+  }, [menuRef, ownerRef]);
 };

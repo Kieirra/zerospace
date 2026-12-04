@@ -6,7 +6,12 @@ import { MAX_STEPS } from '../link/link.constants.ts';
 import { resolveRules } from '../rules/rules.helpers.ts';
 import { PAGE_TITLE } from './build-editor.constants.ts';
 import type { Build, BuildCatalog, BuildEntity, QueuedStep, Side, TimedStep } from '../build-order.types.ts';
+import type { SimulationResult } from '../engine/engine.types.ts';
 import type { GameRules } from '../rules/rules.data.ts';
+
+// Simulated order of a step itself, never a copy of its loop.
+export const findStepOrder = (result: Pick<SimulationResult, 'orders'>, stepUid: string) =>
+  result.orders.find((order) => order.stepUid === stepUid && order.occurrence === 0);
 
 // Setup hero pool of a faction and mercenary, from the sides alone (no catalog needed).
 export const getSidesHeroPool = (sides: Side[], factionId: string, mercenaryId: string | null) => {
@@ -81,10 +86,19 @@ export const removeSteps = (build: Build, uids: string[]) => {
   };
 };
 
+// A step goes with the lane it is pinned on, a molten form with the unit it is linked to (Mazar 2026-12-02), until
+// nothing more goes: a form goes with a unit that went with its building.
 const toCascadeUids = (build: Build, uids: string[]) => {
   const removed = new Set(uids);
-  const isOnRemoved = ({ producerUid }: { producerUid?: string }) => producerUid !== undefined && removed.has(producerUid);
-  return new Set([...removed, ...toAllSteps(build).filter(isOnRemoved).map(({ uid }) => uid)]);
+  const isOnRemoved = ({ producerUid, unitUid }: { producerUid?: string; unitUid?: string }) =>
+    (producerUid !== undefined && removed.has(producerUid)) || (unitUid !== undefined && removed.has(unitUid));
+  const steps = toAllSteps(build);
+  let size = -1;
+  while (removed.size !== size) {
+    size = removed.size;
+    for (const { uid } of steps.filter(isOnRemoved)) removed.add(uid);
+  }
+  return removed;
 };
 
 // '{name} removed.' for one step, '{n} steps removed.' when its lane or orphan units go with it (Kieirra 2026-11-19).
@@ -95,7 +109,7 @@ export const toRemovedText = (before: Build, after: Build | null, catalog: Build
 };
 
 // An absent value is left out, never written as undefined: the link and the comparisons stay clean.
-export const withOptional = <S extends TimedStep | QueuedStep, K extends keyof S & ('producerUid' | 'at' | 'repeat' | 'targetRank')>(
+export const withOptional = <S extends TimedStep | QueuedStep, K extends keyof S & ('producerUid' | 'at' | 'repeat' | 'targetRank' | 'unitUid' | 'copyMolten')>(
   step: S,
   key: K,
   value: S[K],

@@ -68,6 +68,9 @@ export const toEdgeScroll = (pointerX: number, frame: { left: number; right: num
 // Click handle of a step around an element (Kieirra 2026-11-19).
 export const findClickHandle = (target: Element) => target.closest<HTMLElement>('[data-click-uid]');
 
+// Chip of a molten form on the lane of its Molten Core (Mazar 2026-11-21): dragged sideways, it moves the form's time.
+export const findMoltenHandle = (target: Element) => target.closest<HTMLElement>('[data-molten-uid]');
+
 // Mark of a step around an element: the setup hero is no step.
 export const findStepMark = (target: Element) => {
   const mark = target.closest<HTMLElement>('[data-step-uid]');

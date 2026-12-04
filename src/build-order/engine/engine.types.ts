@@ -18,7 +18,7 @@ export interface SimulationContext {
 
 // requirement: a required building not finished yet; reserved: held behind an order that saves for its resources;
 // units: a merge or a Replicate copy without the units it needs (US-009).
-export type WaitReason = 'hexite' | 'flux' | 'supply' | 'producer-busy' | 'requirement' | 'reserved' | 'stack' | 'units';
+export type WaitReason = 'hexite' | 'flux' | 'supply' | 'producer-busy' | 'requirement' | 'reserved' | 'stack' | 'units' | 'energy';
 
 export type Resource = 'hexite' | 'flux';
 
@@ -35,14 +35,18 @@ export interface OrderTiming {
   endAt: number | null;
   // Seconds between click and start, by reason.
   waits: Partial<Record<WaitReason, number>>;
-  // Merge (US-009): the units it took, by order that made them.
+  // Merge (US-009): the units it took, by order that made them. Molten form: the unit it marked.
   inputs?: { stepUid: string; occurrence: number; laneId: string; readyAt: number; count: number }[];
   // Unit, merge or copy: the merges that took its units.
   takenBy?: { stepUid: string; startAt: number; count: number }[];
+  // Unit, merge or copy: the molten forms that marked its units (Mazar 2026-11-21).
+  moltenBy?: { stepUid: string; startAt: number; count: number }[];
   // Merge that never starts: each input type, how many it needs, how many are free and which merges took the others.
   inputStatus?: { entityId: string; count: number; free: number; takenBy: { stepUid: string; startAt: number; count: number }[] }[];
   // Replicate copy: its top bar energy.
   energy?: number;
+  // Molten form: the lane of the Molten Core it was done in (Mazar 2026-11-21).
+  siteLaneId?: string;
 }
 
 export interface StepTiming {
@@ -71,9 +75,27 @@ export interface Lane {
   idle: { from: number; to: number }[];
   // Mercenary building only.
   stacks?: StackGauge;
+  // Building with an energy reserve (Molten Core, Mazar 2026-11-21): full at `readyAt`, then what each spend left.
+  energy?: EnergyGauge;
+  // Unit with turrets (Terror Tank, Dreadnought, Mazar 2026-11-21).
+  turrets?: TurretPlaces;
+}
+
+// The turrets installed or being installed on a unit, of its places.
+export interface TurretPlaces {
+  count: number;
+  max: number;
+}
+
+export interface EnergyGauge {
+  max: number;
+  points: { t: number; value: number }[];
 }
 
 export interface StackGauge {
+  // Production charges of a faction building (Xol producers), drawn apart from the mercenary slots (Mazar 2026-11-21);
+  // absent for a mercenary building.
+  isProductionCharge?: true;
   max: number;
   // Initial stacks and recharge both known.
   isKnown: boolean;
@@ -108,6 +130,7 @@ export type DiagnosticCode =
   | 'unknown-entity'
   | 'never-starts'
   | 'harvester-cap'
+  | 'turret-slots'
   | 'unknown-research-location'
   | 'unknown-duration'
   | 'unknown-producer'
@@ -123,7 +146,8 @@ export type DiagnosticCode =
   | 'never-applies'
   | 'missing-merge-input'
   | 'owner-limit'
-  | 'energy-not-checked';
+  | 'energy-not-checked'
+;
 
 export type DiagnosticSeverity = 'error' | 'warning' | 'info';
 

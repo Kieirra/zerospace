@@ -1,4 +1,4 @@
-import { formatClock, toCapableProducerUids } from '../build-order.helpers.ts';
+import { formatClock, toCapableProducerUids, toTurretUnitUids } from '../build-order.helpers.ts';
 import { getResearchLocation } from '../engine/engine.research-location.ts';
 import { MISC_LANE_ID } from '../engine/engine.constants.ts';
 import { toLaneId } from '../engine/engine.state.ts';
@@ -8,15 +8,19 @@ import { OPTIMIZER_TEXTS } from '../optimizer/optimizer.constants.ts';
 import {
   AXIS_LABEL_SECONDS,
   END_MARGIN_SECONDS,
+  LEGEND_ORDER,
   MIN_TIMELINE_SECONDS,
   SETUP_HERO_KEY,
+  SHAPES,
   VISIBLE_SECONDS,
   WAIT_LABEL_MIN_SECONDS,
 } from './timeline.constants.ts';
 import { groupFreeUnits, isFreeUnit, toFreeUnitWhere, toMiscTimesLabel } from './timeline.misc.ts';
-import type { Build, BuildCatalog, BuildEntity, EntityCategory } from '../build-order.types.ts';
+import { toLegion } from './timeline.legion.ts';
+import { toMolten, toMoltenLaneId, withMoltenNumbers } from './timeline.molten.ts';
+import type { Build, BuildCatalog, BuildEntity } from '../build-order.types.ts';
 import type { OrderTiming, SimulationResult } from '../engine/engine.types.ts';
-import type { LegendKind, TimelineItem, TimelineItemEvents, TimelineItemShape } from './timeline.types.ts';
+import type { LegendKind, TimelineItem, TimelineItemEvents } from './timeline.types.ts';
 
 // The whole axis fits the frame up to VISIBLE_SECONDS; a longer one keeps that scale and scrolls (Kieirra 2026-11-19).
 export const toPixelsPerSecond = (frameWidth: number, totalSeconds: number) =>
@@ -56,6 +60,8 @@ export const toTimelineItems = (result: SimulationResult, catalog: BuildCatalog,
   const queuedAts = new Map(build.queued.flatMap(({ uid, at }) => (at === undefined ? [] : [[uid, at]])));
   const repeatedUids = new Set(build.queued.filter(({ repeat }) => repeat).map(({ uid }) => uid));
   const copyUids = new Set(build.queued.filter(isReplicateStep).map(({ uid }) => uid));
+  // Replicate copy of a molten unit (Mazar 2026-12-02): « Replicate Molten Xyther ».
+  const moltenCopyUids = new Set(build.queued.filter((step) => isReplicateStep(step) && step.copyMolten).map(({ uid }) => uid));
   const targetUids = new Set(
     [...build.timed, ...build.queued].filter(({ targetRank }) => targetRank !== undefined).map(({ uid }) => uid),
   );
@@ -72,11 +78,15 @@ export const toTimelineItems = (result: SimulationResult, catalog: BuildCatalog,
     if (!entity) return [];
     // The free units of a talent or an event stay on its Misc lane.
     const shape = order.laneId === MISC_LANE_ID ? 'misc' : SHAPES[entity.category];
-    const laneId = order.laneId ?? toWaitingLaneId(order.stepUid, entity, build, catalog, laneLabels);
+    const laneId =
+      entity.category === 'molten' ? toMoltenLaneId(order, entity, build, catalog, laneLabels) : (order.laneId ?? toWaitingLaneId(order.stepUid, entity, build, catalog, laneLabels));
     const isCopy = order.occurrence > 0;
     const stepAt = isCopy ? undefined : queuedAts.get(order.stepUid);
     const timing = { clickAt: stepAt ?? order.clickAt, startAt: order.startAt };
     const isLoopStep = !isCopy && repeatedUids.has(order.stepUid);
+    // A molten form shows no wait between its click and its start, for now (Mazar 2026-12-02): it simply goes when its
+    // unit and the energy are there.
+    const showsWait = entity.category !== 'molten';
     return [
       {
         stepUid: order.stepUid,
@@ -90,36 +100,47 @@ export const toTimelineItems = (result: SimulationResult, catalog: BuildCatalog,
         label:
           shape === 'mercenary'
             ? `${entity.displayName} ×${entity.count}`
-            : `${isLoopStep ? '∞ ' : ''}${copyUids.has(order.stepUid) ? 'Replicate ' : ''}${entity.displayName}`,
+            : `${isLoopStep ? '∞ ' : ''}${copyUids.has(order.stepUid) ? 'Replicate ' : ''}${moltenCopyUids.has(order.stepUid) ? 'Molten ' : ''}${entity.displayName}`,
         where: isFreeUnit({ shape, occurrence: order.occurrence })
           ? toFreeUnitWhere(order.stepUid, build, catalog)
           : (laneLabels.get(laneId ?? '') ?? ''),
         clickAt: timing.clickAt,
         startAt: order.startAt,
         endAt: order.endAt,
-        waitLabel: toWaitLabel(timing),
-        isClickedEarly: isOrderClickedEarly(timing),
+        waitLabel: showsWait ? toWaitLabel(timing) : null,
+        isClickedEarly: showsWait && isOrderClickedEarly(timing),
         hasClickTime: stepAt !== undefined || build.timed.some(({ uid }) => uid === order.stepUid),
         neverStartsFrom: result.lanes.find(({ id }) => id === laneId)?.readyAt ?? 0,
         hasError: stepsWithError.has(order.stepUid),
         ...(!isCopy && targetUids.has(order.stepUid) && { isTarget: true as const }),
         row: 0,
+        ...toMolten(entity, order),
+        ...toLegion(entity),
       },
     ];
   });
   const setupHero = toSetupHeroItem(result, catalog);
-  return setupHero ? [...groupFreeUnits(items), setupHero] : groupFreeUnits(items);
+  const numbered = withMoltenNumbers(groupFreeUnits(items));
+  return setupHero ? [...numbered, setupHero] : numbered;
 };
+
+// Key of a timeline item: its step and occurrence.
+export const toItemKey = ({ stepUid, occurrence }: Pick<TimelineItem, 'stepUid' | 'occurrence'>) => `${stepUid}#${occurrence}`;
 
 // Kinds present in the build, in legend order (Hero always last).
 export const toLegendKinds = (items: TimelineItem[]) => {
   const present = new Set<LegendKind>(
     items
-      .filter(({ isResearchBuilding }) => !isResearchBuilding)
+      .filter(({ isResearchBuilding, molten, legion }) => !isResearchBuilding && molten !== 'site' && legion === undefined)
       .map(({ shape }) => (shape === 'setup-hero' ? 'hero' : shape)),
   );
   if (items.some(({ isResearchBuilding }) => isResearchBuilding)) present.add('research-building');
+  if (items.some(({ molten }) => molten === 'site')) present.add('molten-core');
+  if (items.some(({ legion }) => legion === 'machine')) present.add('war-machine');
+  if (items.some(({ legion }) => legion === 'turret')) present.add('turret');
   if (items.some(({ isClickedEarly }) => isClickedEarly)) present.add('clicked-early');
+  if (items.some(({ molten }) => molten === 'form')) present.add('molten');
+  if (items.some(({ moltenNumbers }) => moltenNumbers !== undefined)) present.add('molten-order');
   return LEGEND_ORDER.filter((kind) => present.has(kind));
 };
 
@@ -176,8 +197,10 @@ const toWaitingLaneId = (
   catalog: BuildCatalog,
   laneLabels: Map<string, string>,
 ) => {
-  const pinned = build.queued.find(({ uid }) => uid === stepUid)?.producerUid;
-  const uids = [...(pinned === undefined ? [] : [pinned]), ...toCapableProducerUids(entity, build, catalog)];
+  const pinned = [...build.queued, ...(entity.category === 'turret' ? build.timed : [])].find(({ uid }) => uid === stepUid)?.producerUid;
+  // A turret that never starts waits on the lane of its unit (Mazar 2026-11-21).
+  const capable = entity.category === 'turret' ? toTurretUnitUids(entity, build, catalog) : toCapableProducerUids(entity, build, catalog);
+  const uids = [...(pinned === undefined ? [] : [pinned]), ...capable];
   const laneId = uids.map((uid) => toLaneId({ uid })).find((id) => laneLabels.has(id));
   return laneId ?? [...laneLabels.keys()][0] ?? null;
 };
@@ -218,29 +241,3 @@ const toWaitLabel = ({ clickAt, startAt }: Pick<OrderTiming, 'clickAt' | 'startA
   if (clickAt === null || startAt === null) return null;
   return startAt - clickAt >= WAIT_LABEL_MIN_SECONDS ? `+${formatClock(startAt - clickAt)}` : null;
 };
-
-const SHAPES: Record<EntityCategory, Exclude<TimelineItemShape, 'setup-hero'>> = {
-  building: 'building',
-  'mercenary-building': 'building',
-  unit: 'unit',
-  harvester: 'unit',
-  research: 'research',
-  transformation: 'research',
-  'mercenary-unit': 'mercenary',
-  hero: 'hero',
-  talent: 'misc',
-  event: 'misc',
-  merge: 'unit',
-  replicate: 'unit',
-};
-
-const LEGEND_ORDER: LegendKind[] = [
-  'building',
-  'research-building',
-  'unit',
-  'research',
-  'mercenary',
-  'misc',
-  'clicked-early',
-  'hero',
-];

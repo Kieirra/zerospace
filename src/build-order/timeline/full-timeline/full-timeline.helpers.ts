@@ -1,4 +1,5 @@
 import { formatClock, formatSupply } from '../../build-order.helpers.ts';
+import { toEnergyNote } from '../energy-marks/energy-marks.helpers.ts';
 import { WAIT_LABEL_MIN_SECONDS } from '../timeline.constants.ts';
 import type { Lane, ResourceSample, SimulationResult, StackGauge } from '../../engine/engine.types.ts';
 import type { CurvePoint, DisplayLane, FullLane, LaneNote, LegendKind, ResourceTracks, TimelineItem } from '../timeline.types.ts';
@@ -21,7 +22,8 @@ export const toFullLanes = (lanes: DisplayLane[], engineLanes: Lane[]): FullLane
         to,
         label: to - from >= WAIT_LABEL_MIN_SECONDS ? `idle ${formatClock(to - from)}` : null,
       })),
-      rightLabel: engineLane.stacks ? toStacksNote(engineLane.stacks) : toQueuedNote(lane.items),
+      rightLabel: toRightLabel(lane, engineLane),
+      ...(engineLane.turrets ? { turrets: { ...engineLane.turrets, unitId: engineLane.entityId } } : {}),
     };
   });
 };
@@ -58,11 +60,20 @@ const toSupplyFreeTrack = (samples: ResourceSample[], totalSeconds: number) => {
   return { points, max: Math.max(MIN_SUPPLY_SCALE, toPeak(points)), label: `${formatSupply(last.value)} free` };
 };
 
-// 'stacks 2/4' when the stack rule is known, 'stacks ?/4' otherwise.
-const toStacksNote = ({ max, isKnown, points }: StackGauge): LaneNote =>
-  isKnown
-    ? { text: `stacks ${points.at(-1)?.count ?? max}/${max}`, tone: 'muted' }
-    : { text: `stacks ?/${max}`, tone: 'warn' };
+// What the lane holds, when it holds something: its stacks or charges, its energy, its turrets; else its queued time.
+const toRightLabel = (lane: DisplayLane, { stacks, energy, turrets }: Lane): LaneNote | null => {
+  if (stacks) return toStacksNote(stacks);
+  if (energy) return toEnergyNote(energy);
+  // 'turrets 3/4': the places taken of a Terror Tank or a Dreadnought (Mazar 2026-11-21).
+  if (turrets) return { text: `turrets ${turrets.count}/${turrets.max}`, tone: 'muted' };
+  return toQueuedNote(lane.items);
+};
+
+// 'stacks 2/4' when the stack rule is known, 'stacks ?/4' otherwise; 'charges 2/4' for a Xol producer.
+const toStacksNote = ({ max, isKnown, points, isProductionCharge }: StackGauge): LaneNote => {
+  const word = isProductionCharge ? 'charges' : 'stacks';
+  return isKnown ? { text: `${word} ${points.at(-1)?.count ?? max}/${max}`, tone: 'muted' } : { text: `${word} ?/${max}`, tone: 'warn' };
+};
 
 // Time during which at least one order waited in this queue after its click (the building itself excluded).
 const toQueuedNote = (items: TimelineItem[]): LaneNote | null => {

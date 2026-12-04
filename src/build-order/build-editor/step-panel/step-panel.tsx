@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { EntityIcon } from '../../entity-icon/entity-icon.tsx';
 import { useElementHeight } from '../../hooks/use-element-height.ts';
-import { canRepeat, formatSupply, isMiscCategory, joinNames, toCostParts, toStepKind } from '../../build-order.helpers.ts';
+import { canRepeat, isMiscCategory, joinNames, toStepKind } from '../../build-order.helpers.ts';
 import { toRequiresConjunction } from '../../engine/engine.analysis.ts';
 import { toNames } from '../../engine/engine.placement.ts';
 import { isReplicateStep } from '../../engine/engine.replicate.ts';
@@ -10,7 +10,8 @@ import { OPTIMIZER_TEXTS } from '../../optimizer/optimizer.constants.ts';
 import { PriorityStar } from '../../priority-star/priority-star.tsx';
 import { ERROR_COLOR } from '../../timeline/timeline.styles.ts';
 import { WikiLink } from '../../wiki-link/wiki-link.tsx';
-import { toAllSteps } from '../build-editor.helpers.ts';
+import { findStepOrder, toAllSteps } from '../build-editor.helpers.ts';
+import { findMoltenFormOf } from '../build-editor.molten.ts';
 import { ClickAtField } from './click-at-field/click-at-field.tsx';
 import { useFocusReturn } from './hooks/use-focus-return.ts';
 import { useStepAnchor } from './hooks/use-step-anchor.ts';
@@ -19,12 +20,13 @@ import { MadeInSelect } from './made-in-select/made-in-select.tsx';
 import { MergeInputs } from './merge-inputs/merge-inputs.tsx';
 import { MergedInto } from './merged-into/merged-into.tsx';
 import { MiscStepFacts } from './misc-step-facts/misc-step-facts.tsx';
+import { MoltenCopyField } from './molten-copy-field/molten-copy-field.tsx';
 import { toMadeInOptions } from './made-in-select/made-in-select.helpers.ts';
 import { PanelButton } from './panel-button/panel-button.tsx';
 import { RepeatField } from './repeat-field/repeat-field.tsx';
 import { ReplicateTarget } from './replicate-target/replicate-target.tsx';
 import { toReplicateTargetOptions } from './replicate-target/replicate-target.helpers.ts';
-import { toPanelPosition, toStepErrors, toStepSubtitle, toWaitedUnitName } from './step-panel.helpers.ts';
+import { hasMadeIn, toPanelPosition, toStepErrors, toStepSubtitle, toWaitedUnitName, toXolFacts } from './step-panel.helpers.ts';
 import { StepTimes } from './step-times/step-times.tsx';
 import type { Dispatch } from 'react';
 import type { Build, BuildEntity } from '../../build-order.types.ts';
@@ -74,9 +76,12 @@ export const StepPanel = ({ stepUid, build, result, context, dispatch, onRemove,
   const isCopy = isReplicateStep(step);
   // A copy of a merge is no merge: it takes no input.
   const isMerge = !isCopy && entity.category === 'merge';
-  const order = result.orders.find((candidate) => candidate.stepUid === stepUid && candidate.occurrence === 0);
+  const isMolten = entity.category === 'molten';
+  const order = findStepOrder(result, stepUid);
   const requirement = joinNames(toNames(entity.requires, context.catalog), toRequiresConjunction(context.rules.requiresMode[entity.kind].value));
-  const subtitle = toStepSubtitle(entity, isCopy, requirement);
+  // A molten form names the Molten Core it was done in (« Molten Core #2 »).
+  const siteLabel = result.lanes.find(({ id }) => id === order?.siteLaneId)?.label;
+  const subtitle = toStepSubtitle(entity, isCopy, siteLabel ?? requirement);
   const waitNames = {
     requirement,
     unit: toWaitedUnitName(entity, isCopy, order, result, context.catalog),
@@ -117,7 +122,7 @@ export const StepPanel = ({ stepUid, build, result, context, dispatch, onRemove,
       {isTimed && (
         <ClickAtField key={stepUid} seconds={step.at ?? 0} onCommit={(at) => at !== null && dispatch({ type: 'set-at', uid: stepUid, at })} />
       )}
-      {((!isTimed && !isMerge && !isCopy) || entity.category === 'transformation') && (
+      {hasMadeIn(entity, isCopy) && (
         <MadeInSelect
           producerUid={step.producerUid}
           options={toMadeInOptions(entity, build, context.catalog, result.lanes)}
@@ -139,6 +144,12 @@ export const StepPanel = ({ stepUid, build, result, context, dispatch, onRemove,
           onChange={(entityId) => dispatch({ type: 'set-replicate-target', uid: stepUid, entityId })}
         />
       )}
+      {isCopy && findMoltenFormOf(entity.id, context.catalog) && (
+        <MoltenCopyField
+          isMolten={'copyMolten' in step && step.copyMolten === true}
+          onChange={(copyMolten) => dispatch({ type: 'set-copy-molten', uid: stepUid, copyMolten })}
+        />
+      )}
       {!isTimed && !isCopy && canRepeat(entity, context.catalog) && (
         <RepeatField
           isRepeated={'repeat' in step && step.repeat === true}
@@ -146,13 +157,24 @@ export const StepPanel = ({ stepUid, build, result, context, dispatch, onRemove,
         />
       )}
       {isMerge && order && <MergeInputs order={order} result={result} catalog={context.catalog} onSelect={onSelect} />}
+      {isMolten && order?.inputs && <MergeInputs order={order} result={result} catalog={context.catalog} onSelect={onSelect} title="Unit" />}
       {order?.takenBy && (
         <MergedInto takenBy={order.takenBy} madeCount={isCopy || isMerge ? 1 : entity.count} result={result} catalog={context.catalog} onSelect={onSelect} />
+      )}
+      {order?.moltenBy && (
+        <MergedInto
+          takenBy={order.moltenBy}
+          madeCount={isCopy || isMerge ? 1 : entity.count}
+          result={result}
+          catalog={context.catalog}
+          onSelect={onSelect}
+          title="Molten"
+        />
       )}
       {isMisc ? (
         <MiscStepFacts effectLines={entity.effectLines ?? []} appliedAt={timing.startAt} />
       ) : (
-        <StepTimes timing={timing} waits={order?.waits ?? {}} names={waitNames} stepAt={step.at} facts={toXolFacts(entity, isCopy)} />
+        <StepTimes timing={timing} waits={order?.waits ?? {}} names={waitNames} stepAt={step.at} facts={toXolFacts(entity, isCopy, order?.energy)} />
       )}
       <div className="flex items-center justify-between border-t border-line pt-2.5">
         {entity.category !== 'event' && <WikiLink entityId={isCopy ? REPLICATE_TOPBAR_ID : entity.id} />}
@@ -164,16 +186,4 @@ export const StepPanel = ({ stepUid, build, result, context, dispatch, onRemove,
       </div>
     </div>
   );
-};
-
-// Facts of a merge, its cost (the supplement), and of a copy, its energy and the supply of one unit (US-009).
-const toXolFacts = (entity: BuildEntity, isCopy: boolean) => {
-  if (isCopy) {
-    return [
-      { label: 'Energy', value: String(entity.replicateEnergy ?? '') },
-      { label: 'Supply', value: formatSupply(entity.supply / entity.count) },
-    ];
-  }
-  if (entity.category !== 'merge') return [];
-  return toCostParts(entity.cost).map((value, index) => ({ label: index === 0 ? 'Cost' : '', value }));
 };

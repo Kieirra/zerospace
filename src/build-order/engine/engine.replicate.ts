@@ -29,9 +29,10 @@ export const toStepEntity = (step: TimedStep | QueuedStep, context: SimulationCo
   return entity.replicateEnergy === undefined ? undefined : toReplicateEntity(entity, context.values);
 };
 
-// Energy of the copies started: the tool shows it, never checks it against a reserve it does not know.
+// Top bar energy the Replicate copies started have spent, which the tool shows and never checks against a reserve it does
+// not know; a copy of a molten unit spends twice (Mazar 2026-11-21).
 export const toEnergySpent = (orders: OrderState[]) =>
   orders.reduce(
-    (total, { entity, startTick }) => (entity.category === 'replicate' && startTick !== undefined ? total + (entity.replicateEnergy ?? 0) : total),
+    (total, { entity, energy, startTick }) => (entity.category === 'replicate' && startTick !== undefined ? total + (energy ?? entity.replicateEnergy ?? 0) : total),
     0,
   );
