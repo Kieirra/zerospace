@@ -68,7 +68,7 @@
           "unit": "%"
         }
       ],
-      "description": "One rider at a time. The rider cannot be unloaded. Ironhide Accord enhances troop bonuses."
+      "description": "One rider at a time. The rider cannot be unloaded. Ironhide Accord enhances troop bonuses. Game bug: a Dark Disciple already mounted when Ironhide Accord completes gets the Thrall speed bonus (+125) instead of a second +50, so +175 movement speed instead of +100."
     },
     {
       "name": "Mounted rider",
@@ -87,7 +87,7 @@
           "unit": "/s"
         }
       ],
-      "description": "One rider at a time. The rider cannot be unloaded. Ironhide Accord enhances troop bonuses. Tramples nearby ground units while moving. The game tooltip claims the Thrall speed bonus; the applied caster effect grants the movement bonus shown here."
+      "description": "One rider at a time. The rider cannot be unloaded. Ironhide Accord enhances troop bonuses. Tramples nearby ground units while moving. The game tooltip claims the Thrall speed bonus; the applied caster effect grants the movement bonus shown here. Game bug: a Storm Bringer already mounted when Ironhide Accord completes gets the Thrall speed bonus (+125) instead of a second +50, so +175 movement speed instead of +100."
     }
   ],
   "armorRating": 1,

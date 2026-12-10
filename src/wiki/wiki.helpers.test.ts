@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   byOrderThenName,
   byTierThenOrder,
+  describeEnergyCost,
   formatDistance,
   formatDps,
   formatIncome,
@@ -137,5 +138,13 @@ describe('Wiki display rules', () => {
     ];
 
     expect(entities.sort(byOrderThenName).map(({ name }) => name)).toEqual(['Lasher', 'Stinger', 'Arkanid', 'Reaver']);
+  });
+
+  it('should keep three decimals of a unit cost multiplier when describing an energy cost', () => {
+    expect(describeEnergyCost({ unitCostMultiplier: 0.042, fluxWeight: 1.25, massive: 30 })).toEqual([
+      'Unit cost × 0.042',
+      'Flux counts × 1.25',
+      'Massive units: 30',
+    ]);
   });
 });

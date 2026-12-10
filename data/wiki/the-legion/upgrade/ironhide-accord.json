@@ -4,6 +4,34 @@
   "faction": "the-legion",
   "name": "Ironhide Accord",
   "description": "Doubles all troop bonuses.",
+  "stats": [
+    {
+      "label": "Movement Speed (Thrall)",
+      "value": 250
+    },
+    {
+      "label": "Armor (Steelsworn)",
+      "value": 6
+    },
+    {
+      "label": "Movement Speed (Dark Disciple)",
+      "value": 100
+    },
+    {
+      "label": "Bonus vs Heavy (Dark Disciple)",
+      "value": 400,
+      "unit": "%"
+    },
+    {
+      "label": "Movement Speed (Storm Bringer)",
+      "value": 100
+    },
+    {
+      "label": "Trample damage (Storm Bringer)",
+      "value": 90,
+      "unit": "/s"
+    }
+  ],
   "order": 0,
   "cost": {
     "flux": 100

@@ -10,9 +10,21 @@
     "attackspeedreduce": 30,
     "movespeedreduce": 25
   },
+  "stats": [
+    {
+      "label": "Health after revive",
+      "value": 40,
+      "unit": "%"
+    },
+    {
+      "label": "Supply cost after revive",
+      "value": 50,
+      "unit": "%"
+    }
+  ],
   "order": 1,
   "energyCost": {
-    "unitCostMultiplier": 0.04,
+    "unitCostMultiplier": 0.042,
     "fluxWeight": 1.25,
     "massive": 30
   },

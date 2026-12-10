@@ -151,7 +151,8 @@ const ENERGY_RULES: [keyof EnergyParameters, (value: string) => string][] = [
 export const describeEnergyCost = (parameters: EnergyParameters) =>
   ENERGY_RULES.flatMap(([key, describe]) => {
     const value = parameters[key];
-    return value === undefined ? [] : [describe(formatNumber(value))];
+    // Cost multipliers carry three decimals (Reanimate: 0.04 × 1.05 = 0.042), more than formatNumber keeps.
+    return value === undefined ? [] : [describe(String(Number(value.toFixed(4))))];
   });
 
 const formatValue = (value?: DescriptionValues[string]) => {
