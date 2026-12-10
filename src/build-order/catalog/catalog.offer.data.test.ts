@@ -142,7 +142,12 @@ describe('Side catalogs: entities sharing a name (Kieirra 2026-11-19)', () => {
   const renamed = SIDE_IDS.flatMap((sideId) => offered(sideId).filter(({ name, displayName }) => displayName !== name && !displayName.startsWith(`${name} +`)));
 
   it('should tell apart the offered entities sharing a name by the upgraded entity, else the kind', () => {
-    expect(renamed.map(({ displayName }) => displayName).sort()).toEqual(['Performance Enhancers (Steelsworn)', 'Performance Enhancers (Thrall)']);
+    expect(renamed.map(({ displayName }) => displayName).sort()).toEqual([
+      'Performance Enhancers (Steelsworn)',
+      'Performance Enhancers (Thrall)',
+      'Shield Generator (Dreadnought)',
+      'Shield Generator (Terror Tank)',
+    ]);
   });
 
   it.each(FACTION_IDS.flatMap((factionId) => MERCENARY_IDS.map((mercenaryId) => [factionId, mercenaryId])))(

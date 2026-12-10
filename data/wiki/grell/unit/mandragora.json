@@ -28,7 +28,7 @@
       "burst": 1,
       "burstCooldown": 1.78,
       "range": 275,
-      "splashRadius": 125,
+      "splashRadius": 140,
       "excludedTargets": [
         "Air"
       ],

@@ -246,7 +246,7 @@ describe('Palette: research order (Kieirra 2026-11-19)', () => {
       'Shield Generator',
       'Bomb Bay',
       'Command Module',
-      'Dreadnought Shield Generator',
+      'Shield Generator',
       'Anti-air Missile Turret',
     ]);
   });

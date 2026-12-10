@@ -14,7 +14,7 @@
   "buildTime": 16,
   "supply": 4,
   "hp": 500,
-  "armorRating": 2,
+  "armorRating": 3,
   "armorType": "heavy",
   "energy": 6,
   "startingEnergy": 0,
@@ -45,6 +45,10 @@
       ]
     }
   ],
+  "area": {
+    "damage": 15,
+    "radius": 400
+  },
   "requires": [
     "the-xol/building/molten-core"
   ],

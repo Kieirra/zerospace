@@ -63,7 +63,7 @@
     "the-legion/upgrade/siege-tempest"
   ],
   "topbarEnergyCosts": {
-    "the-legion/topbar/reanimate": 8.25
+    "the-legion/topbar/reanimate": 8.6625
   },
   "portrait": "Troop_Legion_MP_StormBringer",
   "asset": "Archetypes_ResearchItems/Multiplayer/Legion/Units/RI_Troop_Legion_MP_StormBringer"

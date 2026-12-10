@@ -3,7 +3,7 @@
   "kind": "unit",
   "faction": "grell",
   "name": "Weaver",
-  "description": "Ranged spellcaster. Deals bonus damage to Air.",
+  "description": "Ranged spellcaster. Separate ground and anti-air attacks.",
   "hotkey": "E",
   "order": 20,
   "cost": {
@@ -30,12 +30,32 @@
       "burst": 1,
       "burstCooldown": 2,
       "range": 1200,
+      "excludedTargets": [
+        "Air"
+      ],
       "warmup": 0.26,
       "projectileSpeed": 2500,
-      "dps": 10,
+      "dps": 10
+    },
+    {
+      "name": "Mephitic Spit",
+      "damage": 35,
+      "cooldown": 1,
+      "burst": 1,
+      "burstCooldown": 2,
+      "range": 1500,
+      "targets": [
+        "Air"
+      ],
+      "excludedTargets": [
+        "GroundUnit"
+      ],
+      "warmup": 0.26,
+      "projectileSpeed": 2500,
+      "dps": 17.5,
       "bonuses": [
         {
-          "vs": "Air",
+          "vs": "Light",
           "value": 100,
           "unit": "%"
         }

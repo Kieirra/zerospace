@@ -8,9 +8,9 @@
     "dmg": 50,
     "MS": 125,
     "armor": 3,
-    "DD": "Dark Disciple",
     "Stormbring": "Storm Bringer",
-    "DPS": 45
+    "DPS": 45,
+    "DD": "Dark Disciple"
   },
   "hotkey": "Y",
   "order": 11,
@@ -55,7 +55,30 @@
       "name": "Mounted rider",
       "recipient": "carrier",
       "units": [
-        "the-legion/unit/dark-disciple",
+        "the-legion/unit/dark-disciple"
+      ],
+      "stats": [
+        {
+          "label": "Movement Speed",
+          "value": 50
+        },
+        {
+          "label": "Trample damage",
+          "value": 45,
+          "unit": "/s"
+        },
+        {
+          "label": "Bonus vs Heavy",
+          "value": 200,
+          "unit": "%"
+        }
+      ],
+      "description": "One rider at a time. The rider cannot be unloaded. Ironhide Accord enhances troop bonuses. Tramples nearby ground units while moving. The game tooltip claims the Thrall speed bonus; the applied caster effect grants the movement bonus shown here."
+    },
+    {
+      "name": "Mounted rider",
+      "recipient": "carrier",
+      "units": [
         "the-legion/unit/storm-bringer"
       ],
       "stats": [
@@ -95,7 +118,7 @@
       "bonuses": [
         {
           "vs": "Building",
-          "value": 150,
+          "value": 175,
           "unit": "%"
         }
       ]
@@ -111,7 +134,7 @@
     "the-legion/upgrade/ironhide-accord"
   ],
   "topbarEnergyCosts": {
-    "the-legion/topbar/reanimate": 12
+    "the-legion/topbar/reanimate": 12.6
   },
   "portrait": "TGUI_portrait_unit_empire_mammoth05",
   "asset": "Archetypes_ResearchItems/Troops/RI_Troop_Leg_Mammoth"

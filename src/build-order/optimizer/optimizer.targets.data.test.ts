@@ -145,11 +145,12 @@ describe('Rework with ★ targets on the real data (US-010, lot 8)', () => {
   it('should get the ★ out in another order when their order changes: Kraegar first, Kraegar earlier', () => {
     const kraegarUid = toTargetUids(exaltedAndHero)[4];
     const endOf = (run: typeof heroCase.after, uid: string) => run.steps.find((step) => step.stepUid === uid)?.endAt ?? Infinity;
-    const firstExalted = toTargetUids(exaltedAndHero)[0];
+    // The first Exalted is out at its earliest in both orders (build 27273718): the next ones pay for Kraegar.
+    const exaltedTime = (run: typeof heroCase.after) => toTargetUids(exaltedAndHero).slice(0, 4).reduce((sum, uid) => sum + endOf(run, uid), 0);
 
     expect(heroFirstCase.outcome.kind).toBe('gain');
     expect(endOf(heroFirstCase.after, kraegarUid)).toBeLessThan(endOf(heroCase.after, kraegarUid));
-    expect(endOf(heroCase.after, firstExalted)).toBeLessThan(endOf(heroFirstCase.after, firstExalted));
+    expect(exaltedTime(heroCase.after)).toBeLessThan(exaltedTime(heroFirstCase.after));
   });
 });
 

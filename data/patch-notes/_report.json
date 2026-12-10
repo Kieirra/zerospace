@@ -1,6 +1,13 @@
 {
   "warnings": [
     {
+      "code": "subject-unresolved",
+      "gid": "1851729137113101",
+      "faction": null,
+      "subject": null,
+      "detail": "Dread Sandbags, Deep Nest, Tree of Life, Monolith, Portal Obelisk and Cultivator can now be placed in range of control towers"
+    },
+    {
       "code": "section-not-found",
       "gid": "1849458702687169",
       "detail": "Hotfix - November 15th 2026"

@@ -21,7 +21,7 @@ describe('Turret button (Mazar 2026-12-02)', () => {
       'Anti-air Missile Turret',
       'Bomb Bay',
       'Command Module',
-      'Dreadnought Shield Generator',
+      'Shield Generator',
     ]);
   });
 

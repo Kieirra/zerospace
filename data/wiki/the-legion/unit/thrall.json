@@ -41,7 +41,7 @@
     "the-legion/upgrade/performance-enhancers"
   ],
   "topbarEnergyCosts": {
-    "the-legion/topbar/reanimate": 0.6667
+    "the-legion/topbar/reanimate": 0.7
   },
   "portrait": "TGUI_portrait_unit_empire_thrall05",
   "asset": "Archetypes_ResearchItems/Troops/RI_Troop_Leg_Thrall"

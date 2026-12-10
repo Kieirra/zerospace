@@ -18,6 +18,11 @@
       "label": "Stun resistance",
       "value": 70,
       "unit": "%"
+    },
+    {
+      "label": "Out of combat delay",
+      "value": 5,
+      "unit": "s"
     }
   ],
   "energy": 100,

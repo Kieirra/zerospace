@@ -34,6 +34,12 @@
     {
       "name": "Phase",
       "description": "Slow attack and movement speed of enemy units in area (-30%)",
+      "stats": [
+        {
+          "label": "Radius",
+          "value": 8
+        }
+      ],
       "hotkey": "N",
       "cooldown": 2.5,
       "range": 2500

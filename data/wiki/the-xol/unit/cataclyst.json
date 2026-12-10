@@ -13,7 +13,7 @@
   "count": 1,
   "buildTime": 50,
   "supply": 15,
-  "hp": 1000,
+  "hp": 2000,
   "combatStats": [
     {
       "label": "Stun resistance",
@@ -52,9 +52,10 @@
     },
     {
       "name": "Entropy Bloom",
-      "description": "Fires a laser under it dealing massive damage. Creates a ripple effect of electric-dust spreading in a large radius.\nEnemies directly under the laser take {damage} damage per second.\nEnemies hit by the shockwave are slowed by {slowpercent}% and lose {debuffdps}% of their health per second for {debuffduration} seconds. Stuns structures.",
+      "description": "Fires a laser under it dealing massive damage. Creates a ripple effect of electric-dust spreading in a large radius.\nEnemies directly under the laser take {damage} damage per second for {beamduration} seconds.\nEnemies hit by the shockwave are slowed by {slowpercent}% and lose {debuffdps}% of their health per second for {debuffduration} seconds. Stuns structures.",
       "values": {
         "damage": 400,
+        "beamduration": 6.25,
         "slowpercent": 50,
         "debuffdps": 5,
         "debuffduration": 5

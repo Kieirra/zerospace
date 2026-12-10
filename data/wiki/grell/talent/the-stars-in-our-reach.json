@@ -6,12 +6,12 @@
   "description": "Further gained XP is converted into top bar power.",
   "details": "{percent} XP gained as Power.",
   "values": {
-    "percent": 5
+    "percent": 2.5
   },
   "stats": [
     {
       "label": "Energy per 100 XP",
-      "value": 5
+      "value": 2.5
     }
   ],
   "researchTime": 20,

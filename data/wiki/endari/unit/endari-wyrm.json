@@ -41,6 +41,12 @@
       "values": {
         "damage": 70
       },
+      "stats": [
+        {
+          "label": "Radius",
+          "value": 1.5
+        }
+      ],
       "hotkey": "V",
       "cooldown": 15,
       "energyCost": 50,

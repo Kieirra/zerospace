@@ -103,13 +103,19 @@
         {
           "name": "Throw Rollers",
           "description": "Throw a nearby Roller to the target location\nDeals {damage} damage and slows targets by {slow}% for {slowduration} seconds",
-          "details": "Rollers are overclocked upon landing for {overclockdur}s.",
+          "details": "Rollers are overclocked upon landing for {overclockdur}s.\nMolten Rollers take up twice the space.",
           "values": {
             "damage": 15,
             "slow": 50,
             "slowduration": 2,
             "overclockdur": 5
           },
+          "stats": [
+            {
+              "label": "Radius",
+              "value": 1.5
+            }
+          ],
           "hotkey": "E",
           "cooldown": 6,
           "range": 1700
@@ -129,16 +135,6 @@
     },
     {
       "with": "the-xol/unit/spectron",
-      "stats": [
-        {
-          "label": "Bonus Damage",
-          "value": 4
-        },
-        {
-          "label": "Max Stacks",
-          "value": 6
-        }
-      ],
       "abilities": [
         {
           "name": "Disassimilate",
@@ -151,21 +147,15 @@
       "weapons": [
         {
           "name": "Singularity Nova",
-          "damage": 22,
+          "damage": 60,
           "cooldown": 1,
           "burst": 1,
-          "burstCooldown": 1,
-          "range": 1000,
+          "burstCooldown": 5,
+          "range": 1400,
+          "splashRadius": 225,
           "warmup": 0.11,
-          "projectileSpeed": 2000,
-          "dps": 22,
-          "bonuses": [
-            {
-              "vs": "Heavy",
-              "value": 25,
-              "unit": "%"
-            }
-          ]
+          "projectileSpeed": 700,
+          "dps": 12
         }
       ]
     },

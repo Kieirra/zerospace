@@ -30,6 +30,7 @@ export const toWeaponTiles = (weapon: Weapon) =>
       value: weapon.splashDamage === undefined ? undefined : `${formatNumber(weapon.splashDamage)}%`,
       patchNote: weapon.patchNotes?.splashDamage,
     },
+    { label: 'Damage over time', value: formatDamageOverTime(weapon.dot) },
     { label: 'Cooldown', value: formatOptionalSeconds(toFirePeriod(weapon)) },
     { label: 'Burst', value: isBurst(weapon) ? formatOptionalNumber(weapon.burst) : undefined },
     { label: 'Burst cooldown', value: isBurst(weapon) ? formatOptionalSeconds(weapon.burstCooldown) : undefined },
@@ -41,6 +42,10 @@ export const toWeaponTiles = (weapon: Weapon) =>
       value: `${value > 0 ? '+' : ''}${formatNumber(value)}${unit ?? ''}`,
     })),
   ]);
+
+// '3/s for 5s': what each hit adds per second, and for how long.
+const formatDamageOverTime = (dot: Weapon['dot']) =>
+  dot === undefined ? undefined : `${formatNumber(dot.damage / dot.interval)}/s for ${formatNumber(dot.duration)}s`;
 
 const isBurst = ({ burst }: Weapon) => burst !== undefined && burst > 1;
 

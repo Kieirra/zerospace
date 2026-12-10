@@ -15,7 +15,7 @@
   "requires": [
     "grell/building/skyclutch"
   ],
-  "exclusiveGroup": "Local.Grell.Skrelling",
+  "exclusiveGroup": "Local.Grell.Skrelling.Specialize1",
   "appliesTo": [
     "grell/unit/skrell"
   ],

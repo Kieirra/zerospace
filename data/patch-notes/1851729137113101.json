@@ -1,0 +1,592 @@
+{
+  "id": "1851729137113101",
+  "label": "Update #21",
+  "title": "Update #21: Versus Balance, Rapid Fire, Bug Fixes and More",
+  "date": "2026-12-10",
+  "url": "https://store.steampowered.com/news/app/1605850/view/1851729137113101",
+  "sections": [
+    {
+      "faction": "grell",
+      "heading": "Grell",
+      "entries": [
+        {
+          "subject": "Lasher",
+          "entityIds": [
+            "grell/unit/lasher"
+          ],
+          "lines": [
+            {
+              "text": "Damage 12 to 7"
+            },
+            {
+              "text": "Poison damage 1 to 3 per second"
+            },
+            {
+              "text": "Sinuous Musculature research time 60s to 50s, cost 0/125 to 0/100"
+            }
+          ]
+        },
+        {
+          "subject": "Skrell",
+          "entityIds": [
+            "grell/unit/skrell"
+          ],
+          "lines": [
+            {
+              "text": "Volatile Acid is now a suicide attack: Skrell explode on their target"
+            },
+            {
+              "text": "Volatile Acid damage 50 to 75"
+            },
+            {
+              "text": "Skrell lose their normal weapon after Volatile Acid is researched"
+            },
+            {
+              "text": "Model size reduced by 15%"
+            },
+            {
+              "text": "FIXED Skrell sometimes waiting to attack near a target"
+            },
+            {
+              "text": "FIXED Skrell could amplify damage"
+            },
+            {
+              "text": "FIXED Skrell could get more than one of their upgrades"
+            }
+          ]
+        },
+        {
+          "subject": "Stinger",
+          "entityIds": [
+            "grell/unit/stinger"
+          ],
+          "lines": [
+            {
+              "text": "Health 100 to 115"
+            },
+            {
+              "text": "Move speed 600 to 625"
+            },
+            {
+              "text": "Biomass Submersion move speed bonus 300 to 400"
+            },
+            {
+              "text": "The Biomass Submersion bonus now fades over 3 seconds after leaving biomass"
+            }
+          ]
+        },
+        {
+          "subject": "Weaver",
+          "entityIds": [
+            "grell/unit/weaver"
+          ],
+          "lines": [
+            {
+              "text": "Main weapon now only attacks ground units"
+            },
+            {
+              "text": "New anti-air weapon with 15 range and 35 damage (+100% vs Light)"
+            },
+            {
+              "text": "Now prioritizes air units"
+            }
+          ]
+        },
+        {
+          "subject": "Mandragora",
+          "entityIds": [
+            "grell/unit/mandragora"
+          ],
+          "lines": [
+            {
+              "text": "Attack radius 1.25 to 1.4"
+            }
+          ]
+        },
+        {
+          "subject": "Reaver",
+          "entityIds": [
+            "grell/unit/reaver"
+          ],
+          "lines": [
+            {
+              "text": "Cost 200/100 to 225/75"
+            }
+          ]
+        },
+        {
+          "subject": "Thresher",
+          "entityIds": [
+            "grell/unit/thresher"
+          ],
+          "lines": [
+            {
+              "text": "Cost 100/175 to 125/125"
+            }
+          ]
+        },
+        {
+          "subject": "Behemoth",
+          "entityIds": [
+            "grell/unit/behemoth"
+          ],
+          "lines": [
+            {
+              "text": "Move speed 475 to 425"
+            }
+          ]
+        },
+        {
+          "subject": "Cytokinin Surge",
+          "entityIds": [
+            "grell/upgrade/cytokinin-surge",
+            "grell/unit/keeper"
+          ],
+          "lines": [
+            {
+              "text": "Regeneration upgrade 3 health per second to 2% of max health per second"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "faction": "the-legion",
+      "heading": "Legion",
+      "entries": [
+        {
+          "subject": "Galavax",
+          "entityIds": [
+            "the-legion/hero/galavax"
+          ],
+          "lines": [
+            {
+              "text": "Lightning Spear slow duration 5s to 3s"
+            },
+            {
+              "text": "Fireball no longer deals its burst damage while hovering over Galavax"
+            },
+            {
+              "text": "Fireball now deals 4 damage every 0.1s instead of 8 damage every 0.2s (same damage per second)"
+            }
+          ]
+        },
+        {
+          "subject": "Exalted",
+          "entityIds": [
+            "the-legion/unit/exalted"
+          ],
+          "lines": [
+            {
+              "text": "Supply 2 to 3"
+            },
+            {
+              "text": "Move speed 650 to 625"
+            }
+          ]
+        },
+        {
+          "subject": "Thrall",
+          "entityIds": [
+            "the-legion/unit/thrall"
+          ],
+          "lines": [
+            {
+              "text": "Charged Shot cooldown 15s to 10s"
+            },
+            {
+              "text": "Battle Frenzy attack speed bonus 15% to 10%, cap 75% to 50%"
+            }
+          ]
+        },
+        {
+          "subject": "Steelsworn",
+          "entityIds": [
+            "the-legion/unit/steelsworn"
+          ],
+          "lines": [
+            {
+              "text": "Health 200 to 220"
+            }
+          ]
+        },
+        {
+          "subject": "Mammoth",
+          "entityIds": [
+            "the-legion/unit/mammoth"
+          ],
+          "lines": [
+            {
+              "text": "Bonus damage vs buildings +150% to +175%"
+            },
+            {
+              "text": "When mounted by a Dark Disciple it no longer tramples but gains +200% damage vs Heavy instead"
+            }
+          ]
+        },
+        {
+          "subject": "Reanimate",
+          "entityIds": [
+            "the-legion/topbar/reanimate"
+          ],
+          "lines": [
+            {
+              "text": "Total cost increased by 5%"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "faction": "the-xol",
+      "heading": "Xol",
+      "entries": [
+        {
+          "subject": "Anrubic",
+          "entityIds": [
+            "the-xol/hero/anrubic"
+          ],
+          "lines": [
+            {
+              "text": "Gains the Molten Spectron weapon when merged with a Spectron"
+            },
+            {
+              "text": "Blink now resets the weapon cooldown"
+            }
+          ]
+        },
+        {
+          "subject": "Eradicator",
+          "entityIds": [
+            "the-xol/unit/eradicator"
+          ],
+          "lines": [
+            {
+              "text": "Range 13 to 14"
+            },
+            {
+              "text": "Launch Rollers damage 15 to 10, radius 300 to 275, max rollers 15 to 12"
+            },
+            {
+              "text": "Launch Rollers now shows all players a ground marker where each roller will land"
+            }
+          ]
+        },
+        {
+          "subject": "Cataclyst",
+          "entityIds": [
+            "the-xol/unit/cataclyst"
+          ],
+          "lines": [
+            {
+              "text": "Health 1000 to 2000"
+            },
+            {
+              "text": "Entropy Bloom beam duration 5s to 6.25s"
+            },
+            {
+              "text": "FIXED Ground Ripper ignored cast range upgrades"
+            }
+          ]
+        },
+        {
+          "subject": "Roller",
+          "entityIds": [
+            "the-xol/unit/roller"
+          ],
+          "lines": [
+            {
+              "text": "Health 80 to 90"
+            }
+          ]
+        },
+        {
+          "subject": "Molten Roller",
+          "entityIds": [
+            "the-xol/upgrade/molten-roller"
+          ],
+          "lines": [
+            {
+              "text": "Load size 1 to 2"
+            },
+            {
+              "text": "Damage 70 to 60"
+            }
+          ]
+        },
+        {
+          "subject": "Gravitron",
+          "entityIds": [
+            "the-xol/unit/gravitron"
+          ],
+          "lines": [
+            {
+              "text": "Health/Shields 200/200 to 225/225"
+            }
+          ]
+        },
+        {
+          "subject": "Defiant",
+          "entityIds": [
+            "the-xol/unit/defiant"
+          ],
+          "lines": [
+            {
+              "text": "Armor 2 to 3"
+            },
+            {
+              "text": "Spin radius 375 to 400"
+            }
+          ]
+        },
+        {
+          "subject": "Echo",
+          "entityIds": [
+            "the-xol/unit/echo"
+          ],
+          "lines": [
+            {
+              "text": "Range 5 to 6"
+            },
+            {
+              "text": "Move speed 800 to 900"
+            }
+          ]
+        },
+        {
+          "subject": "Molten Xyther",
+          "entityIds": [
+            "the-xol/upgrade/molten-xyther"
+          ],
+          "lines": [
+            {
+              "text": "Egg health 25 to 100"
+            },
+            {
+              "text": "Egg armor 10 to 5"
+            }
+          ]
+        },
+        {
+          "subject": "Aegis",
+          "entityIds": [
+            "the-xol/unit/aegis"
+          ],
+          "lines": [
+            {
+              "text": "Anti air range 14 to 17"
+            },
+            {
+              "text": "Now prioritizes air units"
+            }
+          ]
+        },
+        {
+          "subject": "Havoc",
+          "entityIds": [
+            "the-xol/topbar/havoc"
+          ],
+          "lines": [
+            {
+              "text": "FIXED Unmerge could be cast on Havoc"
+            }
+          ]
+        },
+        {
+          "subject": "Armor",
+          "entityIds": [
+            "the-xol/building/world-forge"
+          ],
+          "lines": [
+            {
+              "text": "Global armor upgrade removed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "faction": "protectorate",
+      "heading": "Protectorate",
+      "entries": [
+        {
+          "subject": "Predator",
+          "entityIds": [
+            "protectorate/unit/predator"
+          ],
+          "lines": [
+            {
+              "text": "Damage 26 (+50% vs Medium) to 24 (+75% vs Medium)"
+            }
+          ]
+        },
+        {
+          "subject": "Bastion",
+          "entityIds": [
+            "protectorate/unit/bastion"
+          ],
+          "lines": [
+            {
+              "text": "Bonus damage vs Light 100% to 125%"
+            }
+          ]
+        },
+        {
+          "subject": "Hellfire",
+          "entityIds": [
+            "protectorate/unit/hellfire"
+          ],
+          "lines": [
+            {
+              "text": "FIXED missiles ignored their accuracy spread, splash damage now comes from where each missile lands"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "faction": "endari",
+      "heading": "Endari",
+      "entries": [
+        {
+          "subject": "The Deep One",
+          "entityIds": [
+            "endari/building/silent-hollow"
+          ],
+          "lines": [
+            {
+              "text": "Splash radius 0.6 to 1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "faction": "valkaru",
+      "heading": "Valkaru",
+      "entries": [
+        {
+          "subject": "Mondar and Torq",
+          "entityIds": [
+            "valkaru/hero/mondar-and-torq"
+          ],
+          "lines": [
+            {
+              "text": "Out of combat delay 8s to 5s"
+            }
+          ]
+        },
+        {
+          "subject": "Shock Trooper",
+          "entityIds": [
+            "valkaru/unit/valkaru-shock-trooper"
+          ],
+          "lines": [
+            {
+              "text": "Armor type Medium to Heavy"
+            },
+            {
+              "text": "Cost 175/75 to 175/50"
+            },
+            {
+              "text": "Model size increased by 25%"
+            }
+          ]
+        },
+        {
+          "subject": "Towbot",
+          "entityIds": [
+            "valkaru/unit/valkaru-tow-bot"
+          ],
+          "lines": [
+            {
+              "text": "Armor type Heavy to Medium"
+            },
+            {
+              "text": "Model size reduced by 25%"
+            }
+          ]
+        },
+        {
+          "subject": "Rocket Hounds",
+          "entityIds": [
+            "valkaru/talent/rocket-hounds"
+          ],
+          "lines": [
+            {
+              "text": "Tier 2 talent Hounds of War is replaced with Rocket Hounds: spawns 2 Rocket Hounds and unlocks them at the War Vault"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "faction": null,
+      "heading": "Mercenaries",
+      "entries": [
+        {
+          "subject": "Marran Badger",
+          "entityIds": [
+            "marran/unit/marran-badger"
+          ],
+          "lines": [
+            {
+              "text": "Health/Shields 150/150 to 125/125"
+            }
+          ]
+        },
+        {
+          "subject": "Power From Towers",
+          "entityIds": [
+            "grell/talent/the-stars-in-our-reach",
+            "protectorate/talent/the-stars-in-our-reach",
+            "the-legion/talent/the-stars-in-our-reach",
+            "the-xol/talent/the-stars-in-our-reach"
+          ],
+          "lines": [
+            {
+              "text": "Power gain reduced by 50%"
+            }
+          ]
+        },
+        {
+          "subject": "Dread Rover",
+          "entityIds": [
+            "free-corsairs/unit/corsair-rover"
+          ],
+          "lines": [
+            {
+              "text": "Range 7 to 6"
+            }
+          ]
+        },
+        {
+          "subject": "Dread Sandbags",
+          "entityIds": [
+            "free-corsairs/topbar/sandbags"
+          ],
+          "lines": [
+            {
+              "text": "FIXED Dread Sandbags lost their upgrade after a new bunker was built"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "faction": null,
+      "heading": "All Factions",
+      "entries": [
+        {
+          "subject": null,
+          "entityIds": [],
+          "lines": [
+            {
+              "text": "Dread Sandbags, Deep Nest, Tree of Life, Monolith, Portal Obelisk and Cultivator can now be placed in range of control towers"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

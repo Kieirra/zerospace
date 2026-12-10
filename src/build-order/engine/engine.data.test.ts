@@ -73,7 +73,7 @@ describe('Simulation of the real Legion example « Triple hero Altar rush »', (
 
     expect(result.diagnostics.filter(({ severity }) => severity === 'error')).toEqual([]);
     expect(result.orders.every(({ endAt }) => endAt !== null)).toBe(true);
-    expect(result.supply.used).toBe(44);
+    expect(result.supply.used).toBe(46);
   });
 });
 

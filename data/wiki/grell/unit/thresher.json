@@ -7,8 +7,8 @@
   "hotkey": "S",
   "order": 32,
   "cost": {
-    "hexite": 100,
-    "flux": 175
+    "hexite": 125,
+    "flux": 125
   },
   "count": 1,
   "buildTime": 50,
@@ -67,7 +67,7 @@
     "grell/upgrade/corroding-expulsion"
   ],
   "topbarEnergyCosts": {
-    "grell/topbar/infusion": 15.9375
+    "grell/topbar/infusion": 14.0625
   },
   "portrait": "TGUI_portrait_unit_grell_thresher07",
   "asset": "Archetypes_ResearchItems/Troops/RI_Troop_Grell_Thresher"

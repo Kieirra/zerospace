@@ -3,9 +3,9 @@
   "kind": "upgrade",
   "faction": "grell",
   "name": "Cytokinin Surge",
-  "description": "+{Regen} health regeneration.",
+  "description": "{Regen}% of health regenerated each second.",
   "values": {
-    "Regen": 3
+    "Regen": 2
   },
   "order": 1,
   "cost": {

@@ -19,6 +19,6 @@
   "requires": [
     "protectorate/building/mechanical-research-lab"
   ],
-  "portrait": "Building_Prot_Strider",
+  "portrait": "Troop_Prot_Strider",
   "asset": "Archetypes_ResearchItems/Multiplayer/Protectorate/Buildings/RI_Prot_Building_Strider"
 }

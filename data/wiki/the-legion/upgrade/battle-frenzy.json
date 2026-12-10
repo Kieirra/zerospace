@@ -6,8 +6,8 @@
   "description": "Gain +{AS}% attack speed each attack. Maximum of {max}%.",
   "details": "Lose 1 stack per {Duration} seconds when out of combat.",
   "values": {
-    "AS": 15,
-    "max": 75,
+    "AS": 10,
+    "max": 50,
     "Duration": 2.5
   },
   "order": 0,

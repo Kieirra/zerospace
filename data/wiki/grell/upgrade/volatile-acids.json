@@ -3,10 +3,16 @@
   "kind": "upgrade",
   "faction": "grell",
   "name": "Volatile Acids",
-  "description": "When killed, deal {Damage} damage to nearby enemy air units.",
+  "description": "Explodes on its air target, dealing {Damage} damage to nearby enemy air units.",
   "values": {
-    "Damage": 50
+    "Damage": 75
   },
+  "stats": [
+    {
+      "label": "Splash Radius",
+      "value": 2.5
+    }
+  ],
   "order": 1,
   "cost": {
     "flux": 125
@@ -15,7 +21,7 @@
   "requires": [
     "grell/building/skyclutch"
   ],
-  "exclusiveGroup": "Local.Grell.Skrelling",
+  "exclusiveGroup": "Local.Grell.Skrelling.Specialize1",
   "appliesTo": [
     "grell/unit/skrell"
   ],

@@ -127,7 +127,7 @@ describe('Xol Instant Power Core (CA11)', () => {
 
 describe('Xol World Forge (CA7)', () => {
   it('should allow 3 upgrades of its group, and refuse a 4th one', () => {
-    const upgrades = ['damage', 'vitals', 'weapon-range', 'armor'].map((slug, index): [string, number] => [ID(`upgrade/${slug}`), 200 + index]);
+    const upgrades = ['damage', 'vitals', 'weapon-range', 'casting-range'].map((slug, index): [string, number] => [ID(`upgrade/${slug}`), 200 + index]);
     const result = simulate(toXolBuild([...BASE_TIMED, ...upgrades]));
     const errorsOf = (uid: string) => result.steps.find(({ stepUid }) => stepUid === uid)?.diagnostics.filter(({ severity }) => severity === 'error');
 

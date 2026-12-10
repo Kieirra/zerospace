@@ -43,7 +43,7 @@
       "cooldown": 2,
       "burst": 1,
       "burstCooldown": 2,
-      "range": 1400,
+      "range": 1700,
       "targets": [
         "Air"
       ],

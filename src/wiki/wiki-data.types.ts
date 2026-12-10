@@ -34,6 +34,8 @@ export interface Weapon {
   // ANovaWeaponBase::GetWeaponDPS at rest: damage x shots per cycle x fire slots of the carrier / cycle duration.
   dps?: number;
   bonuses?: DamageBonus[];
+  // Damage over time each hit applies: damage per tick, seconds between ticks, duration in seconds.
+  dot?: { damage: number; interval: number; duration: number };
   // 'heal' (bIsHeal or a heal execution): damage and dps are health restored per shot and per second. Absent = damage.
   kind?: 'damage' | 'heal';
   // Heal weapons: target types of CanAttack (only these) and CannotAttack (never these), last tag segment ("Biological").
@@ -130,6 +132,8 @@ export interface Area {
 // Turret installable on a carrier slot (research item GrantLocalUnitUpgrade): text from the research item,
 // cost, build time, vitals, weapons and abilities from the turret it creates.
 export interface Turret {
+  // Id of the upgrade entity of the research item.
+  upgradeId: string;
   name: string;
   description?: string;
   values?: DescriptionValues;
@@ -191,6 +195,8 @@ export interface UnitFile {
   loadBonuses?: LoadBonus[];
   weapons?: Weapon[];
   abilities?: Ability[];
+  // Area attack of the unit itself (Defiant spin).
+  area?: Area;
   maxTurrets?: number;
   turrets?: Turret[];
   producedBy?: string[];
@@ -229,6 +235,7 @@ export interface MoltenForm {
   description?: string;
   stats?: Stat[];
   weapons?: Weapon[];
+  summons?: Summon[];
 }
 
 // One ingredient of a Xol merge: count units of this id.

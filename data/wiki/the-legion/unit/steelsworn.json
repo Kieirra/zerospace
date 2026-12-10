@@ -12,7 +12,7 @@
   "count": 1,
   "buildTime": 24,
   "supply": 2,
-  "hp": 200,
+  "hp": 220,
   "armorRating": 1,
   "armorType": "medium",
   "speed": 550,
@@ -44,7 +44,7 @@
     "the-legion/upgrade/saw"
   ],
   "topbarEnergyCosts": {
-    "the-legion/topbar/reanimate": 2
+    "the-legion/topbar/reanimate": 2.1
   },
   "portrait": "TGUI_portrait_unit_empire_thrall_armored05",
   "asset": "Archetypes_ResearchItems/Troops/RI_Troop_Leg_Steelsworn"

@@ -12,6 +12,13 @@
   "count": 2,
   "supply": 3,
   "hp": 100,
+  "combatStats": [
+    {
+      "label": "Out of combat delay",
+      "value": 5,
+      "unit": "s"
+    }
+  ],
   "shields": 200,
   "armorType": "medium",
   "speed": 750,

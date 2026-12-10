@@ -15,7 +15,7 @@
   "supply": 2,
   "hp": 125,
   "armorType": "light",
-  "speed": 800,
+  "speed": 900,
   "vision": 1800,
   "size": 100,
   "pushTier": 5,
@@ -26,7 +26,7 @@
       "cooldown": 2,
       "burst": 1,
       "burstCooldown": 2,
-      "range": 500,
+      "range": 600,
       "warmup": 0,
       "dps": 6.5,
       "bonuses": [

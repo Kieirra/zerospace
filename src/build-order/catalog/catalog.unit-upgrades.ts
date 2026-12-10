@@ -35,7 +35,7 @@ export const toUnitUpgradeFields = (entity: BuildEntity, dataEntities: Entity[])
 
 const findTurret = (entity: BuildEntity, dataEntities: Entity[]) => {
   for (const unit of dataEntities) {
-    const turret = unit.kind === 'unit' && unit.faction === entity.sideId ? unit.turrets?.find(({ name }) => name === entity.name) : undefined;
+    const turret = unit.kind === 'unit' && unit.faction === entity.sideId ? unit.turrets?.find(({ upgradeId }) => upgradeId === entity.id) : undefined;
     const buildingId = unit.producedBy?.length === 1 ? unit.producedBy[0] : undefined;
     if (turret && buildingId) return { ...turret, buildingId };
   }

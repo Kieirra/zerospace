@@ -28,7 +28,7 @@
       "cooldown": 3,
       "burst": 1,
       "burstCooldown": 3,
-      "range": 1300,
+      "range": 1400,
       "splashRadius": 150,
       "excludedTargets": [
         "Air"
@@ -41,15 +41,21 @@
     {
       "name": "Launch Rollers",
       "description": "Grab and throw up to {n} Rollers, dealing {damage} (+{buildingmul}% vs Buildings) damage for each Roller and slowing enemies by {slow}% for {slowdur} seconds.",
-      "details": "Rollers are overclocked upon landing for {overclockdur}s.",
+      "details": "Rollers are overclocked upon landing for {overclockdur}s.\nMolten Rollers take up twice the space.",
       "values": {
-        "n": 15,
-        "damage": 15,
+        "n": 12,
+        "damage": 10,
         "buildingmul": 50,
         "slow": 50,
         "slowdur": 2,
         "overclockdur": 5
       },
+      "stats": [
+        {
+          "label": "Radius",
+          "value": 2.75
+        }
+      ],
       "hotkey": "X",
       "cooldown": 12,
       "range": 4000

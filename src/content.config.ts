@@ -48,6 +48,7 @@ const weapon: z.ZodType<Weapon> = z.looseObject({
   bonuses: z
     .array(z.looseObject({ vs: z.string(), value: z.number(), unit: z.literal('%') }))
     .optional(),
+  dot: z.object({ damage: z.number(), interval: z.number(), duration: z.number() }).optional(),
 });
 
 const gameStats: z.ZodType<Stat[]> = z.array(

@@ -70,7 +70,7 @@
         },
         {
           "label": "Tick Interval",
-          "value": 0.2,
+          "value": 0.1,
           "unit": "s"
         },
         {
@@ -92,7 +92,7 @@
       "description": "Deal {Damage} damage and slow an enemy unit for {Slow Duration} seconds.\nOR\nSacrifices a friendly Thrall, healing nearby biological units for {Healing Duration} seconds.",
       "values": {
         "Damage": 80,
-        "Slow Duration": 5,
+        "Slow Duration": 3,
         "Healing Duration": 15
       },
       "stats": [

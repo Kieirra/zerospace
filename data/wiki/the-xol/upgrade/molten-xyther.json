@@ -10,6 +10,15 @@
       "unit": "%"
     }
   ],
+  "summons": [
+    {
+      "name": "Xyther",
+      "kind": "unit",
+      "duration": 10,
+      "hp": 100,
+      "armorRating": 5
+    }
+  ],
   "appliesTo": [
     "the-xol/unit/xyther"
   ],

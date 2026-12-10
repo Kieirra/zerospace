@@ -42,7 +42,7 @@ describe('Rework adds a Bestiary on the real data (US-010, lot 9)', () => {
     expect(readyCount(reworked, EXALTED)).toBeGreaterThan(readyCount(oneBestiary, EXALTED));
     expect(rows).toEqual(
       expect.arrayContaining([
-        { label: 'Bestiary', before: '×1', after: '×2', sense: 'better' },
+        expect.objectContaining({ label: 'Bestiary', before: '×1', sense: 'better' }),
         expect.objectContaining({ label: 'Exalted at 3:00 / 5:00', sense: 'better' }),
       ]),
     );

@@ -21,7 +21,7 @@
   "weapons": [
     {
       "name": "SKT-23 Shock Cannon",
-      "damage": 26,
+      "damage": 24,
       "cooldown": 1.6,
       "burst": 1,
       "burstCooldown": 1.6,
@@ -31,11 +31,11 @@
       ],
       "warmup": 0,
       "projectileSpeed": 3500,
-      "dps": 16.25,
+      "dps": 15,
       "bonuses": [
         {
           "vs": "Medium",
-          "value": 50,
+          "value": 75,
           "unit": "%"
         }
       ]

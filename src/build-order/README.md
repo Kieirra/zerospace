@@ -262,7 +262,7 @@ from `game-data.misc.ts` itself for an event.
 
 A talent is allowed once (« Already in the build. »), an event as often as wanted. Entrenched Hideouts raises the
 Outposts allowed to 3. Unending Army makes one Thrall per faction unit made after it (no harvester, no hero, no
-recruit); Hounds of War one Hound per recruit of the Valkaru War Vault.
+recruit).
 
 In the link, a faction talent is `t.<slug>`, a mercenary talent `mt.<slug>`, an event `e.<slug>`: the link stays `3.`.
 A Replicate copy is the queued tuple of its target with the producer `-2` (`[ref, -2]`); a merge has no producer.

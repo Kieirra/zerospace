@@ -9,9 +9,9 @@
   },
   "order": 1,
   "cost": {
-    "flux": 125
+    "flux": 100
   },
-  "researchTime": 60,
+  "researchTime": 50,
   "requires": [
     "grell/building/young-canopy"
   ],

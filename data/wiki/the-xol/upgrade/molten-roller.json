@@ -9,6 +9,34 @@
       "label": "Max Health",
       "value": 15,
       "unit": "%"
+    },
+    {
+      "label": "Transport Slots",
+      "value": 2
+    }
+  ],
+  "weapons": [
+    {
+      "name": "Shockwave",
+      "damage": 60,
+      "cooldown": 1,
+      "burst": 1,
+      "burstCooldown": 1,
+      "range": 100,
+      "splashRadius": 300,
+      "excludedTargets": [
+        "Air"
+      ],
+      "warmup": 0,
+      "melee": true,
+      "dps": 60,
+      "bonuses": [
+        {
+          "vs": "Building",
+          "value": 100,
+          "unit": "%"
+        }
+      ]
     }
   ],
   "appliesTo": [

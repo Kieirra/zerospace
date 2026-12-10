@@ -5,7 +5,7 @@
   "name": "Biomass Submersion",
   "description": "+{speed} move speed and stealth on friendly Biomass.",
   "values": {
-    "speed": 300
+    "speed": 400
   },
   "order": 1,
   "cost": {

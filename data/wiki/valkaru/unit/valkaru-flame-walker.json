@@ -58,6 +58,12 @@
         "stun": 1,
         "slow": 1
       },
+      "stats": [
+        {
+          "label": "Radius",
+          "value": 3
+        }
+      ],
       "hotkey": "N",
       "cooldown": 15,
       "range": 1400,

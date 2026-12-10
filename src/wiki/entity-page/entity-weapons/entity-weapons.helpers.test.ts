@@ -14,6 +14,12 @@ describe('Weapon tiles', () => {
     expect(tiles.find(({ label }) => label === 'Targets')).toEqual({ label: 'Targets', value: 'Not Biological', isHeal: true });
   });
 
+  it('should show the damage each hit adds per second and its duration when the weapon poisons', () => {
+    const tiles = toWeaponTiles({ name: 'Acidic Spines', damage: 7, cooldown: 1.4, dot: { damage: 3, interval: 1, duration: 5 } });
+
+    expect(tiles.find(({ label }) => label === 'Damage over time')?.value).toBe('3/s for 5s');
+  });
+
   describe('Cooldown', () => {
     const tileValue = (weapon: Parameters<typeof toWeaponTiles>[0], label: string) =>
       toWeaponTiles(weapon).find((tile) => tile.label === label)?.value;

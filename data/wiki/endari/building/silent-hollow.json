@@ -20,6 +20,21 @@
     }
   ],
   "armorRating": 1,
+  "weapons": [
+    {
+      "name": "Tear Asunder",
+      "damage": 48,
+      "cooldown": 0.5,
+      "burst": 1,
+      "burstCooldown": 0.94167,
+      "range": 175,
+      "splashRadius": 100,
+      "warmup": 0.34,
+      "projectileSpeed": 5000,
+      "melee": true,
+      "dps": 50.9733
+    }
+  ],
   "produces": [
     "endari/unit/endari-devourer",
     "endari/unit/endari-needler",

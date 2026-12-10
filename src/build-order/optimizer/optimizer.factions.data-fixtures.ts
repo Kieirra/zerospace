@@ -170,7 +170,6 @@ export const BUILDS_BY_FACTION = {
         [`${G}/building/nourishing-pod`, 140],
         [`${G}/building/nourishing-pod`, 180],
         ['valkaru/building/valkaru-war-vault', 130],
-        ['valkaru/talent/hounds-of-war', 100],
       ],
       times(2, 'valkaru/unit/valkaru-hound'),
     ),

@@ -3,7 +3,7 @@
   "kind": "unit",
   "faction": "valkaru",
   "name": "Valkaru Tow Bot",
-  "description": "Heavy walker which can pull units towards itself.\nHeals friendly units.",
+  "description": "Walker which can pull units towards itself.\nHeals friendly units.",
   "hotkey": "C",
   "order": 86,
   "cost": {
@@ -13,10 +13,10 @@
   "count": 1,
   "supply": 6,
   "hp": 425,
-  "armorType": "heavy",
+  "armorType": "medium",
   "speed": 600,
   "vision": 1600,
-  "size": 170,
+  "size": 127.5,
   "pushTier": 50,
   "transportSlots": 8,
   "weapons": [

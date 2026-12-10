@@ -47,7 +47,7 @@
     "the-legion/upgrade/frenzy"
   ],
   "topbarEnergyCosts": {
-    "the-legion/topbar/reanimate": 7
+    "the-legion/topbar/reanimate": 7.35
   },
   "portrait": "TGUI_portrait_unit_empire_psyker01",
   "asset": "Archetypes_ResearchItems/Troops/RI_Troop_Leg_DarkDisciple"

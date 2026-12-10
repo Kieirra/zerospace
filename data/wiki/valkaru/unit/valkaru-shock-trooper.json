@@ -3,20 +3,20 @@
   "kind": "unit",
   "faction": "valkaru",
   "name": "Valkaru Shock Trooper",
-  "description": "Medium ranged infantry with splash damage.",
+  "description": "Ranged infantry with splash damage.",
   "hotkey": "X",
   "order": 82,
   "cost": {
     "hexite": 175,
-    "flux": 75
+    "flux": 50
   },
   "count": 2,
   "supply": 4,
   "hp": 375,
-  "armorType": "medium",
+  "armorType": "heavy",
   "speed": 450,
   "vision": 1600,
-  "size": 105,
+  "size": 131.25,
   "transportSlots": 3,
   "weapons": [
     {

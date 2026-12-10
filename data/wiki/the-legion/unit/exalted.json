@@ -11,17 +11,22 @@
   },
   "count": 1,
   "buildTime": 28,
-  "supply": 2,
+  "supply": 3,
   "hp": 200,
   "combatStats": [
     {
       "label": "Health regeneration",
       "value": 1.5,
       "unit": "/s"
+    },
+    {
+      "label": "Out of combat delay",
+      "value": 0,
+      "unit": "s"
     }
   ],
   "armorType": "medium",
-  "speed": 650,
+  "speed": 625,
   "vision": 1800,
   "size": 111.375,
   "pushTier": 15,
@@ -58,7 +63,7 @@
     "the-legion/upgrade/maul"
   ],
   "topbarEnergyCosts": {
-    "the-legion/topbar/reanimate": 3
+    "the-legion/topbar/reanimate": 3.15
   },
   "portrait": "TGUI_portrait_unit_empire_rhino05",
   "asset": "Archetypes_ResearchItems/Legion/RI_Troop_Legion_Rhino"

@@ -18,6 +18,14 @@
     "*|infuse": ["grell/topbar/infusion"],
     "*|mera": ["grell/hero/mera", "protectorate/hero/mera"],
     "*|marv": ["grell/hero/marv", "protectorate/hero/marv"],
+    "*|power from towers": [
+      "grell/talent/the-stars-in-our-reach",
+      "protectorate/talent/the-stars-in-our-reach",
+      "the-legion/talent/the-stars-in-our-reach",
+      "the-xol/talent/the-stars-in-our-reach"
+    ],
+    "*|dread rover": ["free-corsairs/unit/corsair-rover"],
+    "*|dread sandbags": ["free-corsairs/topbar/sandbags"],
     "grell|harvester": ["grell/unit/gatherer"],
     "grell|harvester and cultivator": ["grell/unit/gatherer", "grell/building/cultivator"],
     "endari|the deep one": ["endari/building/silent-hollow"],
@@ -25,7 +33,21 @@
     "protectorate|scouting drone": ["protectorate/unit/recon-drone"],
     "protectorate|shield": ["protectorate/topbar/protective-shield"]
   },
+  "banners": {
+    "dda8a4c766fdf1d540c417d745bee0414ffedd9b.png": "All Factions",
+    "9b4fb450acb47442b02f99a846b9ecdd78911f64.png": "Grell",
+    "89a1fb906fc6f1935681e94bd254863b3c7f6fcd.png": "Legion",
+    "e4be9531e3404595a6a5f14bc8ebfedd19aef53c.png": "Xol",
+    "42f09790cb0c51257eb42cb536dce975aa865db4.png": "Protectorate",
+    "1f0fb88998a957447c4caffe6f377718c26e2f78.png": "Endari",
+    "f51810f0246111c7abb62dd10102f320f730d915.png": "Valkaru",
+    "8c7247653cf08c87c155ac70c934c19ac6cdf6fc.png": "Mercenaries"
+  },
   "sections": {
+    "1851729137113101": {
+      "start": "[h3]All Factions[/h3]",
+      "end": "[/expand]"
+    },
     "1845383656388459": {
       "start": "[img src=\"{STEAM_CLAN_IMAGE}/44535122/99c909ff71f2bfe0500eb20121ac301374edb2b1.jpg\"][/img]",
       "end": "[h2]Misc/Bug Fixes[/h2]"
@@ -36,6 +58,11 @@
     }
   },
   "ignore": {
+    "1851729137113101": [
+      "Regeneration upgrade 3 health per second to 2% of max health per second",
+      "Global armor upgrade removed",
+      "Tier 2 talent Hounds of War is replaced with Rocket Hounds: spawns 2 Rocket Hounds and unlocks them at the War Vault"
+    ],
     "1849827110441124": [
       "Overclocked Production: +25% charge rate and +1 maximum charge changed to +1 current and maximum charge",
       "Launch Rollers damage 30 to 15, radius 2 to 1.5",
@@ -44,6 +71,33 @@
     ]
   },
   "include": {
+    "1851729137113101": [
+      {
+        "faction": null,
+        "heading": "All Factions",
+        "subject": null,
+        "entityIds": [],
+        "lines": ["Dread Sandbags, Deep Nest, Tree of Life, Monolith, Portal Obelisk and Cultivator can now be placed in range of control towers"]
+      },
+      {
+        "faction": "grell",
+        "subject": "Cytokinin Surge",
+        "entityIds": ["grell/upgrade/cytokinin-surge", "grell/unit/keeper"],
+        "lines": ["Regeneration upgrade 3 health per second to 2% of max health per second"]
+      },
+      {
+        "faction": "the-xol",
+        "subject": "Armor",
+        "entityIds": ["the-xol/building/world-forge"],
+        "lines": ["Global armor upgrade removed"]
+      },
+      {
+        "faction": "valkaru",
+        "subject": "Rocket Hounds",
+        "entityIds": ["valkaru/talent/rocket-hounds"],
+        "lines": ["Tier 2 talent Hounds of War is replaced with Rocket Hounds: spawns 2 Rocket Hounds and unlocks them at the War Vault"]
+      }
+    ],
     "1849827110441124": [
       {
         "faction": "the-xol",

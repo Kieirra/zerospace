@@ -50,6 +50,7 @@
   "maxTurrets": 2,
   "turrets": [
     {
+      "upgradeId": "the-legion/upgrade/anti-air-missile-turret",
       "name": "Anti-air Missile Turret",
       "description": "Turret that can attack while moving.",
       "cost": {
@@ -85,6 +86,7 @@
       ]
     },
     {
+      "upgradeId": "the-legion/upgrade/bomb-bay",
       "name": "Bomb Bay",
       "description": "Increases the amount of bombs dropped during Bombardment by {N}.\n\nPassive: +{Speed} Dreadnought movement speed.",
       "values": {
@@ -106,6 +108,7 @@
       "armorType": "heavy"
     },
     {
+      "upgradeId": "the-legion/upgrade/command-module",
       "name": "Command Module",
       "description": "Adds advanced sensor array and enables teleport ability.\nMultiple Command Modules increase sensor range and max teleport charges.",
       "cost": {
@@ -123,8 +126,9 @@
       "armorType": "heavy"
     },
     {
-      "name": "Dreadnought Shield Generator",
-      "description": "Dreadnought Shield Generator.",
+      "upgradeId": "the-legion/upgrade/dreadnought-shield-generator",
+      "name": "Shield Generator",
+      "description": "Shield Generator.",
       "cost": {
         "flux": 100
       },

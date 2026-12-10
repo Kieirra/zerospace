@@ -110,19 +110,6 @@ export const MISC_TALENTS: Record<string, MiscSource> = {
     owner: 'Kieirra',
     note: 'Raider spawn every 30 s not simulated.',
   },
-  'valkaru/talent/hounds-of-war': {
-    effects: [
-      {
-        kind: 'spawn-on-finish',
-        entityId: 'valkaru/unit/valkaru-hound',
-        trigger: { kind: 'recruit-at', producerId: 'valkaru/building/valkaru-war-vault' },
-      },
-    ],
-    lines: ['+1 Hound per hire'],
-    status: 'confirmed',
-    owner: 'Kieirra',
-    note: 'No supply check.',
-  },
   'endari/talent/they-writhe': {
     effects: [{ kind: 'spawn-units', entityId: 'endari/unit/endari-shadow-leech', count: { key: 'count' }, waitsForSupply: false }],
     lines: ['+{count} Shadow Leeches'],

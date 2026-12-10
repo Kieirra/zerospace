@@ -10,9 +10,9 @@
     "valkaru/topbar/valkaru-beast"
   ],
   "talents": [
-    "valkaru/talent/hounds-of-war",
     "valkaru/talent/pulverizers",
-    "valkaru/talent/relic-plating"
+    "valkaru/talent/relic-plating",
+    "valkaru/talent/rocket-hounds"
   ],
   "asset": "Archetypes_Factions/Merc_Valkaru"
 }

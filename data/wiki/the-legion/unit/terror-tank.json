@@ -48,6 +48,7 @@
   "maxTurrets": 4,
   "turrets": [
     {
+      "upgradeId": "the-legion/upgrade/flame-turret",
       "name": "Flame Turret",
       "description": "Adds a Flame turret that attacks nearby ground targets.\n\nPassive: The Terror Tank main gun deals {Damage} damage in a small radius. More turrets increase splash radius.",
       "values": {
@@ -91,6 +92,7 @@
       ]
     },
     {
+      "upgradeId": "the-legion/upgrade/gatling-gun",
       "name": "Gatling Gun",
       "description": "Adds a Gattling Turret that deals bonus damage vs air.",
       "cost": {
@@ -126,6 +128,7 @@
       ]
     },
     {
+      "upgradeId": "the-legion/upgrade/pulseforge-accelerator",
       "name": "Pulseforge Accelerator",
       "description": "Passive: Boosts the main gun with +{Speed}% attack speed and +{Range} range.\nEffect stacks from more turrets.",
       "values": {
@@ -147,6 +150,7 @@
       "armorType": "heavy"
     },
     {
+      "upgradeId": "the-legion/upgrade/shield-generator",
       "name": "Shield Generator",
       "description": "Nearby friendly units in combat gain a {Shield} shield for {Duration} seconds.",
       "values": {

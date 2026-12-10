@@ -1,0 +1,15 @@
+{
+  "id": "valkaru/talent/rocket-hounds",
+  "kind": "talent",
+  "faction": "valkaru",
+  "name": "Rocket Hounds",
+  "description": "Spawn {count} Rocket Hounds. Unlocks Rocket Hounds at the War Vault.",
+  "values": {
+    "count": 2
+  },
+  "researchTime": 0,
+  "level": 2,
+  "position": "A",
+  "portrait": "Valk_hound",
+  "asset": "Archetypes_ResearchItems/Valkaru/RI_HeroXP_Valkaru_T2_RocketHounds"
+}

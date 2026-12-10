@@ -3,7 +3,7 @@
   "kind": "unit",
   "faction": "grell",
   "name": "Lasher",
-  "description": "Light ranged combat unit. Deals bonus damage to Medium.",
+  "description": "Light ranged combat unit. Attacks poison enemies.",
   "hotkey": "R",
   "order": 15,
   "cost": {
@@ -21,14 +21,19 @@
   "weapons": [
     {
       "name": "Acidic Spines",
-      "damage": 12,
+      "damage": 7,
       "cooldown": 1.4,
       "burst": 1,
       "burstCooldown": 1.4,
       "range": 700,
       "warmup": 0.12,
       "projectileSpeed": 2500,
-      "dps": 8.5714
+      "dps": 5,
+      "dot": {
+        "damage": 3,
+        "interval": 1,
+        "duration": 5
+      }
     }
   ],
   "producedBy": [

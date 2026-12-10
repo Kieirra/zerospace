@@ -28,6 +28,6 @@
     "protectorate/upgrade/reactive-armor",
     "protectorate/upgrade/retribution-protocol"
   ],
-  "portrait": "Building_Prot_Research",
+  "portrait": "Building_prot_Research",
   "asset": "Archetypes_ResearchItems/Buildings/RI_BuildingResearch"
 }
