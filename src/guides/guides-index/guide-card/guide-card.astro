@@ -23,11 +23,9 @@ const accent = toGuideAccent(guide.faction);
 const isGuide = guide.kind === 'guide';
 // Versus is true for every build order: the card shows the matchups and the style only.
 const tags = guide.style ? [...guide.matchupTags, GUIDE_STYLE_LABELS[guide.style]] : guide.matchupTags;
-// A guide without patch is general: its reading time replaces the patch.
-const patchLine =
-  guide.patch === undefined
-    ? `${guide.readingMinutes} min`
-    : `Patch ${guide.patch}${guide.patchStatus === 'outdated' ? ' · Outdated' : ''}`;
+// A guide without patch is general: its reading time replaces the patch. Outdated is a label on the top edge, the
+// header line has no room for it next to the faction names.
+const patchLine = guide.patch === undefined ? `${guide.readingMinutes} min` : `Patch ${guide.patch}`;
 ---
 
 <div class="relative h-full">
@@ -104,7 +102,8 @@ const patchLine =
       </div>
     </div>
   </a>
-  <div class="absolute top-0 left-1/2 -translate-1/2">
+  <div class="absolute top-0 left-1/2 flex -translate-1/2 gap-1">
+    {guide.patchStatus === 'outdated' && <GuideStatus status="outdated" added={guide.added} />}
     <GuideStatus added={guide.added} />
   </div>
 </div>

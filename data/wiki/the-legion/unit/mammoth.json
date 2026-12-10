@@ -63,17 +63,12 @@
           "value": 50
         },
         {
-          "label": "Trample damage",
-          "value": 45,
-          "unit": "/s"
-        },
-        {
           "label": "Bonus vs Heavy",
           "value": 200,
           "unit": "%"
         }
       ],
-      "description": "One rider at a time. The rider cannot be unloaded. Ironhide Accord enhances troop bonuses. Tramples nearby ground units while moving. The game tooltip claims the Thrall speed bonus; the applied caster effect grants the movement bonus shown here."
+      "description": "One rider at a time. The rider cannot be unloaded. Ironhide Accord enhances troop bonuses."
     },
     {
       "name": "Mounted rider",
